@@ -1,0 +1,7 @@
+__pycache__/
+# 実データ・前工事の内容が残る様式は公開しない
+*.xls
+*.xlsx
+*.xlsm
+data/
+確認用紙.html

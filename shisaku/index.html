@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>点検アプリ 試作</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="theme-color" content="#1f5f3f">
+<style>
+body{font-family:sans-serif;margin:0;color:#222;font-size:17px;line-height:1.6}
+header{background:#1f5f3f;color:#fff;padding:12px 16px;font-weight:bold}
+main{padding:0 16px 40px;max-width:640px;margin:auto}
+h2{font-size:19px;border-bottom:2px solid #1f5f3f;margin:28px 0 10px}
+button{display:block;width:100%;min-height:52px;font-size:17px;margin:10px 0;border:1px solid #1f5f3f;border-radius:8px;background:#fff;color:#1f5f3f;font-weight:bold}
+button.main{background:#1f5f3f;color:#fff}
+textarea{width:100%;box-sizing:border-box;font-size:16px;height:70px}
+video{width:100%;background:#000;border-radius:8px}
+pre{background:#f3f3f0;padding:10px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;margin:8px 0}
+.msg{font-weight:bold;min-height:1.6em}
+.ng{color:#b00020}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<header>点検アプリ 試作（実機確認用）</header>
+<main>
+<h2>今の登録内容</h2>
+<p id="where"></p>
+<pre id="reg">（登録なし）</pre>
+<p id="msg" class="msg" role="status"></p>
+
+<h2>確認1　2次元バーコードの読み取り</h2>
+<button id="scan" class="main">2次元バーコードを読み取る</button>
+<div id="cam" hidden>
+  <video id="video" playsinline muted></video>
+  <button id="stop">読み取りをやめる</button>
+</div>
+<label for="link">リンクで受け取ったとき（貼り付け）</label>
+<textarea id="link"></textarea>
+<button id="paste">貼り付けた内容を登録</button>
+
+<h2>確認2　メールに添付して送信</h2>
+<p>見本の点検データを添付します。自分あてに送ってください。</p>
+<button id="share" class="main">見本データを送信</button>
+<button id="save">ファイルとして保存（送信できないとき）</button>
+
+<h2>確認結果</h2>
+<pre id="log"></pre>
+<button id="copy">確認結果をコピー</button>
+<button id="clear">登録と確認結果を消す</button>
+</main>
+<script src="jsQR.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
