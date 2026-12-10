@@ -44,7 +44,7 @@ def main():
         u = link(payload(k, a, x))
         n, svg = qr_svg(u)
         print(name, f'重機{k}台 追加項目{a}件', len(u), '文字', f'{n}x{n}マス', f'1マス {120 / (n + 8):.2f}mm')
-        pages.append(f'''<section><h1>重機始業前点検　登録用紙（確認用 {name}）</h1>
+        pages.append(f'''<section><h1>工事点検アプリ　登録用紙（確認用 {name}）</h1>
 <p class="s">現場名：見本第1工事（道路改良その1）<br>下請業者：見本土木有限会社<br>重機 {k}台・追加した点検項目 {a}件</p>
 {svg}<ol><li>スマホのカメラで読み取り、アプリのページを開く。</li>
 <li>「ホーム画面に追加」をする。<br>iPhone：共有ボタン →「ホーム画面に追加」　Android：右上のメニュー →「ホーム画面に追加」</li>
