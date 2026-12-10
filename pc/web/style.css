@@ -1,0 +1,47 @@
+:root{--g:#1f5f3f;--line:#c9cec9;--ng:#b3261e;--soft:#f2f4f1;--sub:#4c554e}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font-family:"BIZ UDPGothic","Yu Gothic UI",Meiryo,sans-serif;font-size:15px;line-height:1.6;color:#1c211d;background:#fff}
+header{background:var(--g);color:#fff;display:flex;align-items:end;gap:28px;padding:0 24px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;padding:12px 0}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{font:inherit;border:0;background:none;color:#fff;padding:10px 16px;border-radius:6px 6px 0 0;cursor:pointer}
+nav button[aria-current=page]{background:#fff;color:var(--g);font-weight:bold}
+main{max-width:1240px;margin:auto;padding:20px 24px 60px}
+#msg{position:sticky;top:0;z-index:2;margin:0;padding:10px 24px;background:#e3efe6;font-weight:bold}
+#msg.bad{background:#fbe6e4;color:#8c1d18}
+h2{font-size:18px;margin:32px 0 10px;padding-bottom:4px;border-bottom:2px solid var(--g)}
+h2:first-child{margin-top:0}
+h3{font-size:16px;margin:22px 0 6px}
+p{margin:8px 0}
+.sub{color:var(--sub);font-size:14px}
+.ng{color:var(--ng);font-weight:bold}
+button.b{font:inherit;min-height:38px;padding:6px 14px;border:1px solid var(--g);border-radius:6px;background:#fff;color:var(--g);cursor:pointer}
+button.b.main{background:var(--g);color:#fff;font-weight:bold}
+button.b.del{border-color:var(--ng);color:var(--ng)}
+button.b:disabled{border-color:var(--line);color:#6b736d;background:#eceeec;cursor:default}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:10px 0}
+label{font-weight:bold}
+.f{display:block;margin:10px 0}
+.f input,.f select,.f textarea{display:block;width:100%;margin-top:2px}
+input:not([type=checkbox]),select,textarea{font:inherit;min-height:38px;padding:5px 8px;border:1px solid #7f8a82;border-radius:5px;background:#fff;color:inherit}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--g);vertical-align:middle}
+table{border-collapse:collapse;width:100%}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:middle}
+th{background:var(--soft);font-weight:bold}
+td .b{white-space:nowrap}
+.wide{overflow-x:auto}
+.month th,.month td{padding:2px;text-align:center;font-size:13px}
+.month .name{text-align:left;padding:4px 8px;min-width:210px}
+.month td button{font:inherit;font-size:15px;width:27px;height:30px;padding:0;border:0;background:none;cursor:pointer;color:inherit}
+.month td button:hover{background:#dfe8e1}
+.month td button.x{color:#fff;background:var(--ng);font-weight:bold}
+.month td button.c{outline:2px solid #c77700;outline-offset:-2px}
+.month .sat{background:#e4f3fa}.month .sun{background:#fbe9f2}
+dialog{width:min(640px,94vw);max-height:90vh;border:0;border-radius:8px;padding:22px 24px;color:inherit}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+#drop{border:2px dashed #7f8a82;border-radius:8px;padding:34px;text-align:center}
+#drop.on{background:#e3efe6;border-color:var(--g)}
+.del td{color:#6b736d}
+.del td .w{text-decoration:line-through}
+:focus-visible{outline:3px solid #e0a100;outline-offset:1px}
