@@ -20,7 +20,7 @@ function msg(text, bad) { $('msg').hidden = !text; $('msg').textContent = text |
 async function api(name, body = {}) {
   let r;
   try { r = await fetch('/api/' + name, { method: 'POST', headers: { 'X-Tenken': '1' }, body: JSON.stringify(body) }); }
-  catch (e) { throw new Error('アプリが終了しています。「起動.bat」から開き直してください。'); }
+  catch (e) { throw new Error('アプリが終了しています。もう一度「工事点検アプリ」を開いてください。'); }
   const j = await r.json();
   if (!r.ok) throw new Error(j.error || '処理できませんでした。');
   return j;
@@ -67,7 +67,9 @@ function genba() {
   add(h('p', { class: 'sub' }, ['場所：' + (g.basho || '未入力'), '番号：' + (g.bango || '未入力'), '作業所長：' + (g.shocho || '未入力')].join('　／　')));
   komoku(g);
   add(h('h2', {}, '下請業者と登録用紙'),
-    h('p', { class: 'sub' }, '下請業者ごとに登録用紙を作って配ります。同じ用紙を何人が読み取ってもかまいません。'));
+    h('p', { class: 'sub' }, '下請業者ごとに登録用紙を作って配ります。同じ用紙を何人が読み取ってもかまいません。'),
+    h('div', { class: 'bar' }, btn('使い方の説明（図解）を開いて印刷', () => window.open('/guide?s=' + g.i, '_blank')),
+      h('span', { class: 'sub' }, '登録用紙と一緒に下請へ渡します。A4・4ページ')));
   S.kumi.filter(k => k.s === g.i).forEach(k => kumi(g, k));
   add(h('div', { class: 'bar' }, btn('下請業者を追加', () => {
     const n = input('', { list: 'subs', maxlength: 60 });
@@ -244,7 +246,9 @@ function settei() {
   const n = input(S.moto.n, { maxlength: 60 }), m = input(S.moto.m, { type: 'email', maxlength: 100 });
   add(h('h2', {}, '元請の設定'), h('div', { style: 'max-width:480px' }, field('元請会社名', n), field('点検データを受け取るメールアドレス', m),
     h('p', { class: 'sub' }, '下請のスマホに表示され、送信先になります。'),
-    btn('保存', () => run('set_moto', { n: n.value, m: m.value }, '保存しました。'), 'main')));
+    btn('保存', () => run('set_moto', { n: n.value, m: m.value }, '保存しました。'), 'main')),
+    h('h2', {}, 'データの保存場所'), h('p', {}, '登録と点検データ：' + S.data, h('br'), '作った点検表：' + S.out),
+    h('p', { class: 'sub' }, 'パソコンを替えるときは、この2つのフォルダーを写してください。　版：' + S.ver));
 }
 
 /* ---- 全体 ---- */

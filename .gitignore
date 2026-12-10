@@ -1,7 +1,11 @@
 __pycache__/
-# 実データ・前工事の内容が残る様式は公開しない
+# 実データは公開しない（様式 pc/youshiki/sharyo.xlsx は会社の情報を除いてあるので公開する）
 *.xls
 *.xlsx
+!pc/youshiki/sharyo.xlsx
 *.xlsm
 data/
 確認用紙.html
+# 作ったアプリ（配布は GitHub のリリースから）
+*.exe
+release/

@@ -9,6 +9,7 @@ import os
 import re
 import secrets
 import shutil
+import sys
 import threading
 import time
 import zlib
@@ -17,8 +18,9 @@ from pathlib import Path
 PHONE_URL = 'https://kyouhei4444.github.io/tenken/'
 SHEET_CHARS = 900      # 2次元バーコード1枚の文字数の目安（実機で815文字まで確認済み）
 MAX_ITEMS = 20
-HERE = Path(__file__).resolve().parent
-TEIGI = {p.stem: json.loads(p.read_text(encoding='utf-8')) for p in (HERE.parent / 'teigi').glob('*.json')}
+# exe のときは、一緒に入れたファイルが取り出される場所
+ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
+TEIGI = {p.stem: json.loads(p.read_text(encoding='utf-8')) for p in (ROOT / 'teigi').glob('*.json')}
 SHURUI = 'sharyo'      # 今は1種類だけ
 
 

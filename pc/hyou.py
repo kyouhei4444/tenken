@@ -162,7 +162,7 @@ def fill(ws, base, d):
     for cf in base.conditional_formatting:
         for rule in cf.rules:
             ws.conditional_formatting.add(str(cf.sqref).replace('AS22', f'AS{last}'), copy.copy(rule))
-    ws.print_area = f'A1:AX{last + 5}'
+    ws.print_area = f'A1:AX{last + 4}'
     return notes
 
 

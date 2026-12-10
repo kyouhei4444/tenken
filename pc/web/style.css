@@ -4,6 +4,8 @@
 body{margin:0;font-family:"BIZ UDPGothic","Yu Gothic UI",Meiryo,sans-serif;font-size:15px;line-height:1.6;color:#1c211d;background:#fff}
 header{background:var(--g);color:#fff;display:flex;align-items:end;gap:28px;padding:0 24px;flex-wrap:wrap}
 header h1{font-size:18px;margin:0;padding:12px 0}
+header h1 img{width:30px;height:30px;vertical-align:middle;margin-right:8px;border-radius:6px}
+#help{margin-left:auto;color:#fff;padding:10px 0}
 nav{display:flex;gap:4px;flex-wrap:wrap}
 nav button{font:inherit;border:0;background:none;color:#fff;padding:10px 16px;border-radius:6px 6px 0 0;cursor:pointer}
 nav button[aria-current=page]{background:#fff;color:var(--g);font-weight:bold}

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- 背景（丸く切り取られてもよいよう、端まで塗る） -->
+  <rect width="512" height="512" fill="#1f5f3f"/>
+  <g id="zu">
+    <!-- 帽体 -->
+    <path d="M106 278C106 168 172 96 256 96s150 72 150 182z" fill="#ffc81e"/>
+    <path d="M330 120c48 30 76 86 76 158h-44c0-66-8-118-32-158z" fill="#e8a700"/>
+    <!-- 頭頂の補強 -->
+    <path d="M222 92c0-14 12-22 34-22s34 8 34 22l6 118h-80z" fill="#ffdc5c"/>
+    <path d="M176 122c-18 34-26 74-28 118M336 122c18 34 26 74 28 118" fill="none" stroke="#b97f00" stroke-width="9" stroke-linecap="round"/>
+    <!-- つば -->
+    <path d="M92 266h328c20 0 32 12 32 26s-12 26-32 26H92c-20 0-32-12-32-26s12-26 32-26z" fill="#ffdc5c"/>
+    <path d="M64 301c5 10 15 17 28 17h328c13 0 23-7 28-17z" fill="#e8a700"/>
+    <!-- 点検の印 -->
+    <circle cx="256" cy="222" r="62" fill="#fff"/>
+    <path d="M226 222l22 24 40-46" fill="none" stroke="#1f5f3f" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text id="ji" x="256" y="424" font-family="'BIZ UDPGothic','Yu Gothic',Meiryo,sans-serif" font-weight="bold" font-size="90" fill="#fff" text-anchor="middle">工事点検</text>
+</svg>

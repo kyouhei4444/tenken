@@ -1,7 +1,7 @@
 // オフラインで動かすためのキャッシュ。ファイルを変えたら VERSION を上げる。
-const VERSION = 'tenken-v1';
+const VERSION = 'tenken-v2';
 const FILES = ['./', 'index.html', 'css/style.css', 'js/jsQR.js', 'js/core.js', 'js/store.js', 'js/app.js',
-  'teigi/sharyo.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+  'teigi/sharyo.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-mask-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(
   caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
