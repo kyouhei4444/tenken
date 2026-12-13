@@ -60,7 +60,7 @@
     const add = await wait(() => [...document.querySelectorAll('.row')].find(r => r.textContent.includes('ブルドーザ')), '追加した重機');
     await tap('点検する', add);
     await wait(() => document.querySelectorAll('.item').length === 13, '点検画面');
-    ok(document.getElementById('person').value === '見本 太郎', '点検者名が引き継がれない');
+    ok(document.getElementById('person').value === '見本', '点検者名が引き継がれない');
     all().forEach(b => b.querySelector('.ox button').click());
     await tap('点検結果を保存する'); await has('スマホに保存しました：ブルドーザ');
     // 足場の点検：ホーム → 足場 → 現場 → 足場を選ぶ
@@ -69,7 +69,7 @@
     await tap('点検する', await wait(() => [...document.querySelectorAll('.row')].find(r => r.textContent.includes('1工区 枠組足場')), '足場'));
     await has('作業床は巾４０ｃｍ'); await has('安衛則563'); await has('別途点検表');
     ok(document.querySelectorAll('.item').length === 19, '足場の項目数が19でない');
-    ok(document.getElementById('person').value === '見本 太郎', '足場でも点検者名が入る');
+    ok(document.getElementById('person').value === '見本', '足場でも点検者名が入る');
     all().filter(b => b.querySelector('.ox')).forEach(b => b.querySelector('.ox button').click());
     ok(all().filter(b => !b.querySelector('.ox')).length === 1, '対象外の項目が1つでない');
     await tap('点検結果を保存する'); await has('スマホに保存しました：1工区 枠組足場'); await has('本日点検済み');

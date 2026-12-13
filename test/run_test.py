@@ -122,6 +122,7 @@ def lists(b):
               and (name in str(ws[h['target']].value) if 'target' in h else name in ws[xl['title']].value)
               and ws.print_area == f"'{ws.title}'!$A$1:${xl['print']}${xl['end'] + rows - xl['rows']}"
               and '異常処置一覧' in wb.sheetnames
+              and all(' ' not in str(q[-1]) for q in wb['異常処置一覧'].iter_rows(min_row=2, values_only=True) if q[0])
               and all(c.data_type != 'f' for w in wb for q in w.iter_rows() for c in q),
               f'{path.name} {texts[:3]} {ws[f"{c7}{fix}"].value} {ws.print_area}')
         if ng:
@@ -221,7 +222,7 @@ def main():
         path = hyou.build(b, s, '2026-04', core.TEIGI, APP / 'pc' / 'youshiki', OUT)
         ws = openpyxl.load_workbook(path).worksheets[0]
         last = 22 + max(0, len(items) - 13)
-        check(f'{label}：点検表の値', ws['G3'].value == f'見本工事 {label}' and ws['AA6'].value == 8 and ws['AF6'].value == 4 and ws['O10'].value == '○'
+        check(f'{label}：点検表の値', path.name.startswith('重機点検表_') and ws['G3'].value == f'見本工事 {label}' and ws['AA6'].value == 8 and ws['AF6'].value == 4 and ws['O10'].value == '○'
               and ws['U10'].value == '×' and ws['AR7'].value == 30 and ws['AS7'].value is None and ws['AS8'].value is None and ws['R10'].value is None
               and [ws[f'D{10 + n}'].value.replace('\n', '') for n in range(len(items))] == [i['c'] for i in items]
               and ws[f'U{last + 1}'].value == '増締め' and ws[f'A{last + 1}'].value == '異常処置'

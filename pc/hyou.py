@@ -21,6 +21,11 @@ LAST = 50                        # 右端の列（AX）
 FONT = 'ＭＳ Ｐゴシック'
 
 
+def sei(person):
+    """点検者は名字だけを載せる（名字と名前の間が空いていれば前半）。"""
+    return re.split(r'[\s　]+', str(person).strip())[0]
+
+
 def put(ws, ref, v, **align):
     c = ws[ref]
     c.value = v
@@ -128,7 +133,7 @@ def fill(ws, base, d):
         r = d['days'].get(n) if ok else None
         if not r:
             continue
-        name = re.split(r'[\s　]+', r['person'].strip())[0]
+        name = sei(r['person'])
         put(ws, f'{c}9', name, textRotation=255, shrink_to_fit=False)
         ws[f'{c}9'].font = Font(name=FONT, sz=max(4, min(10, int(22 / max(1, len(name))))))
         fixes = []
@@ -276,7 +281,7 @@ def fill_list(ws, base, d, x):
         rec = d['days'].get(n) if ok else None
         if not rec:
             continue
-        name = re.split(r'[\s　]+', rec['person'].strip())[0]
+        name = sei(rec['person'])
         put(ws, f'{c}{who}', name, textRotation=255, shrink_to_fit=False)
         ws[f'{c}{who}'].font = Font(name=FONT, sz=max(4, min(10, int(22 / max(1, len(name))))))
         fixes = []
@@ -328,7 +333,7 @@ def make(template, path, sheets, title='機種・型式'):
                 for i in d['items']:
                     a = r['res'].get(i['i'])
                     if a and a['r'] == '×':
-                        rows.append([f"{d['m']}/{n}", d['sub'], d['kikai'], i.get('p') or d['sections'][str(i['k'])], i['c'], a['a'], a['b'], r['person']])
+                        rows.append([f"{d['m']}/{n}", d['sub'], d['kikai'], i.get('p') or d['sections'][str(i['k'])], i['c'], a['a'], a['b'], sei(r['person'])])
     wb.remove(base)
     if rows:
         ws = wb.create_sheet('異常処置一覧')

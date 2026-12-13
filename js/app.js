@@ -281,13 +281,13 @@ function check(s, d, t, how, id) {
   const date = h('input', { id: 'date', type: 'date', max: Core.today() });
   date.value = rec.date;
   date.oninput = () => { rec.date = date.value; keep(); };
-  const person = h('input', { id: 'person', maxlength: 20, autocomplete: 'name' });
+  const person = h('input', { id: 'person', maxlength: 20, autocomplete: 'family-name' });
   person.value = rec.person;
   person.oninput = () => { rec.person = person.value; keep(); };
   const law = Object.fromEntries(D.items.map(i => [i.i, i.law]));
   add(h('p', { class: 'sub' }, D.name),
     h('label', { for: 'date' }, '点検日'), date,
-    h('label', { for: 'person' }, '点検者名（名字と名前の間を空ける）'), person,
+    h('label', { for: 'person' }, '点検者（名字のみ）'), person,
     h('p', { class: 'sub' }, D.marks), D.foot && h('p', { class: 'sub' }, '※' + D.foot));
 
   const els = {};
@@ -323,7 +323,7 @@ function check(s, d, t, how, id) {
 
   const save = btn('点検結果を保存する', async () => {
     Object.values(els).forEach(b => b.classList.remove('miss'));
-    rec.person = rec.person.trim();
+    rec.person = rec.person.trim().split(/[\s　]+/)[0];
     if (!rec.date || rec.date > Core.today()) { msg('点検日を確かめてください。先の日付は入れられません。', true); date.focus(); return; }
     if (!rec.person) { msg('点検者名を入力してください。', true); person.focus(); return; }
     if (recsOf(reg).some(r => r.id !== rec.id && r.t === rec.t && r.m.i === rec.m.i && r.date === rec.date)) {

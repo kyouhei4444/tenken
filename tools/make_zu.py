@@ -100,7 +100,7 @@ def main():
         shot('genba2', 200)
         c.js("await tap('見本川');ring(find('点検する'))")
         shot('kikai', 500)
-        c.js("await tap('点検する');type('person','見本 太郎');ring(document.getElementById('person'))")
+        c.js("await tap('点検する');type('person','見本');ring(document.getElementById('person'))")
         shot('namae', 300)
         c.js("const a=[...document.querySelectorAll('.item')];a.slice(0,3).forEach(b=>b.querySelector('.ox button').click());scrollTo(0,a[0].getBoundingClientRect().top+scrollY-110);"
              "[0,1].forEach(i=>ring(a[i].querySelector('.ox button')))")

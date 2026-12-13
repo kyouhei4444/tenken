@@ -1,5 +1,5 @@
 // オフラインで動かすためのキャッシュ。ファイルを変えたら VERSION を上げる。
-const VERSION = 'tenken-v3';
+const VERSION = 'tenken-v4';
 const FILES = ['./', 'index.html', 'css/style.css', 'js/jsQR.js', 'js/core.js', 'js/store.js', 'js/app.js',
   'teigi/sharyo.json', 'teigi/ashiba.json', 'teigi/dodome.json', 'teigi/jiyama.json', 'teigi/wire.json', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-mask-512.png'];
 
