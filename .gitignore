@@ -1,8 +1,8 @@
 __pycache__/
-# 実データは公開しない（様式 pc/youshiki/sharyo.xlsx は会社の情報を除いてあるので公開する）
+# 実データは公開しない（様式 pc/youshiki/*.xlsx は会社の情報を除いてあるので公開する）
 *.xls
 *.xlsx
-!pc/youshiki/sharyo.xlsx
+!pc/youshiki/*.xlsx
 *.xlsm
 data/
 確認用紙.html

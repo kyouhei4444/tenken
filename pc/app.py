@@ -24,10 +24,10 @@ import segno
 import core
 import hyou
 
-VERSION = '1.2'
+VERSION = '1.3'
 TITLE = '工事点検アプリ'
 RES = core.ROOT / 'pc'                            # 画面と様式（exe では中に入っている）
-TEMPLATE = RES / 'youshiki' / 'sharyo.xlsx'
+YOUSHIKI = RES / 'youshiki'                     # 点検表の様式（種類ごとに1ファイル）
 TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png'}
 BOOK = OUT = None
 
@@ -68,13 +68,14 @@ def sheet_page(s, d):
     for n, x in enumerate(sheets, 1):
         many = f'（{len(sheets)}枚のうち{n}枚目。全部読み取ってください）' if len(sheets) > 1 else ''
         ks = '、'.join(e(a + (f' {b}' if b else '')) for a, b in x['kikai']) or '（スマホで追加してください）'
+        kinds = '、'.join(e(core.TEIGI[t]['name']) for t in BOOK.uses(s))
         pages.append(f'''<section><h1>工事点検アプリ　登録用紙</h1>
 <p class="s">現場名：{e(g['n'])}<br>業者名：{e(sub['n'])}<br>元　請：{e(BOOK.d['moto']['n'])}</p><p class="m">{many}</p>
 {qr_svg(x['url'])}
 <ol><li>スマホのカメラで読み取り、アプリのページを開く。</li>
 <li>「ホーム画面に追加」をする。<br>iPhone：右下の「…」→「共有」→「ホーム画面に追加」<br>Android：右上のメニュー →「ホーム画面に追加」</li>
 <li>ホーム画面からアプリを開き、現場名が出なければ「登録用紙を読み取る」で、もう一度この用紙を読み取る。</li></ol>
-<p class="k">登録済みの重機：{ks}</p>
+<p class="k">点検表：{kinds}<br>登録済みの点検対象：{ks}</p>
 <p class="n">会社名・送信先メールアドレス・氏名が入っています。現場の外から見える場所に貼らないでください。</p></section>''')
     links = '\n'.join(x['url'] for x in sheets)
     return f'''<!DOCTYPE html><html lang="ja"><meta charset="utf-8"><title>登録用紙_{e(g['n'])}_{e(sub['n'])}</title><style>
@@ -93,14 +94,15 @@ document.getElementById('r').textContent=ok?'コピーしました':'コピー�
 def state():
     d = BOOK.d
     for g in d['genba']:
-        BOOK.komoku(g['i'])
+        for t in core.KINDS:
+            BOOK.komoku(g['i'], t)
     return {k: d[k] for k in ('moto', 'genba', 'sub', 'komoku', 'kikai')} | {
-        'teigi': core.TEIGI, 'max': core.MAX_ITEMS, 'out': str(OUT), 'data': str(BOOK.path.parent), 'ver': VERSION, 'recs': len(d['rec']),
+        'teigi': core.TEIGI, 'kinds': core.KINDS, 'max': core.MAX_ITEMS, 'out': str(OUT), 'data': str(BOOK.path.parent), 'ver': VERSION, 'recs': len(d['rec']),
         'kumi': [{**k, 'haifu': BOOK.haifu_state(k['s'], k['d'])} for k in d['kumi']]}
 
 
 def do_excel(b):
-    path = hyou.build(BOOK, b.get('s'), b.get('ym'), core.TEIGI, TEMPLATE, OUT)
+    path = hyou.build(BOOK, b.get('s'), b.get('ym'), core.TEIGI, YOUSHIKI, OUT, BOOK.kind(b.get('t')))
     if not path:
         raise core.Err('この月の点検データがありません。')
     return {'path': str(path), 'name': path.name}
@@ -115,7 +117,7 @@ def do_open(b):
 
 
 SAVES = ('set_moto', 'set_genba', 'end_genba', 'add_kumi', 'rename_sub', 'del_kumi', 'set_kanri', 'set_kikai', 'del_kikai',
-         'merge_kikai', 'set_komoku', 'unlock_komoku', 'pick', 'del_rec')
+         'merge_kikai', 'set_komoku', 'unlock_komoku', 'set_use', 'pick', 'del_rec')
 
 
 def api(name, b):
@@ -141,7 +143,7 @@ def api(name, b):
         if name == 'state':
             return state()
         if name == 'month':
-            return BOOK.month(b.get('s'), b.get('ym'))
+            return BOOK.month(b.get('s'), b.get('ym'), b.get('t'))
         if name == 'excel':
             return do_excel(b)
         if name == 'open':
@@ -298,8 +300,9 @@ def main():
         time.sleep(0.5)
     if not srv:
         stop(f'ほかのアプリが同じ番号（{a.port}）を使っているため、始められません。\nパソコンを再起動してから、もう一度開いてください。')
-    if not TEMPLATE.exists():
-        stop('点検表の様式 youshiki/sharyo.xlsx がありません。make_youshiki.py で作ってください。')
+    lack = [f for f in ['sharyo.xlsx'] + [t['xl']['file'] for t in core.TEIGI.values() if t.get('xl')] if not (YOUSHIKI / f).exists()]
+    if lack:
+        stop(f"点検表の様式 youshiki/{'、'.join(lack)} がありません。make_youshiki.py で作ってください。")
     try:
         BOOK, OUT = core.Book(a.data), Path(a.out)
     except (OSError, ValueError) as e:

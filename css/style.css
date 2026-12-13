@@ -31,6 +31,8 @@ textarea{min-height:76px;display:block}
 .item{padding:14px 0;border-bottom:1px solid var(--line);scroll-margin-top:130px}
 .item.miss{background:#fbe6e4;margin:0 -16px;padding:14px 16px}
 .item b{display:block}
+.item .c{white-space:pre-line}
+.item .law{display:block;font-size:13px}
 .ox{display:flex;gap:12px;margin-top:10px}
 .ox button{flex:1;min-height:60px;font-size:26px;line-height:1;border:2px solid #7f8a82;border-radius:8px;background:#fff;color:#1c211d}
 .ox button[aria-pressed=true]{color:#fff;font-weight:bold;background:var(--g);border-color:var(--g)}

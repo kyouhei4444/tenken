@@ -2,7 +2,9 @@
 const $ = id => document.getElementById(id);
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const iPhone = /iPhone|iPad/.test(navigator.userAgent);
-let TEIGI;                      // 点検表の定義（今は車両系建設機械だけ）
+// 点検表の種類（この順でホーム画面に並ぶ）と、その定義 teigi/<種類>.json
+const KINDS = ['sharyo', 'ashiba', 'dodome', 'jiyama', 'wire'];
+const TEIGI = {};
 
 const clean = kids => kids.flat(3).filter(x => x != null && x !== false && x !== '');
 function h(tag, at = {}, ...kids) {
@@ -35,6 +37,9 @@ const go = path => { location.hash = path; };
 const regOf = key => Store.regs.find(r => r.key === key);
 const recsOf = reg => Store.recs.filter(r => r.s.i === reg.s.i && r.d.i === reg.d.i);
 const keyPath = reg => reg.key.split('/').map(encodeURIComponent).join('/');
+const kindsOf = reg => KINDS.filter(t => reg.f.some(f => f.t === t));       // その現場で使う点検表
+const sitePath = (reg, t) => '/site/' + keyPath(reg) + '/' + t;
+const kindName = r => TEIGI[r.t] ? TEIGI[r.t].target : '';
 const copyOf = o => JSON.parse(JSON.stringify(o));
 
 /* ---- 画面の切り替え ---- */
@@ -48,7 +53,7 @@ async function route() {
   if (leave) { leave(); leave = null; }
   if ($('dlg').open) $('dlg').close('n');
   const [, name = '', ...a] = location.hash.split('/').map(decodeURIComponent);
-  const page = { '': home, scan, site, check, machine, history: hist, send }[name] || home;
+  const page = { '': home, scan, kind, site, check, machine, history: hist, send }[name] || home;
   $('view').replaceChildren();
   $('title').textContent = '工事点検アプリ';
   $('back').hidden = !name;
@@ -57,23 +62,30 @@ async function route() {
   page(...a);
   scrollTo(0, 0);
 }
+// 戻る：点検・対象の画面 → 現場の画面 → 現場の一覧 → ホーム
 $('back').onclick = () => {
-  const [, name, s, d] = location.hash.split('/');
-  go(name !== 'scan' && name !== 'site' && s && d ? '/site/' + s + '/' + d : '/');
+  const [, name, s, d, t] = location.hash.split('/');
+  if (name === 'kind' || name === 'scan' || !s || !d) return go('/');
+  if (name === 'site') return go('/kind/' + t);
+  if (name === 'history' || name === 'send') {
+    const reg = regOf(decodeURIComponent(s) + '/' + decodeURIComponent(d)), k = reg && kindsOf(reg);
+    return go(!k ? '/' : '/site/' + s + '/' + d + '/' + (k.includes(Store.get('kind')) ? Store.get('kind') : k[0]));
+  }
+  go('/site/' + s + '/' + d + '/' + t);
 };
 
-/* ---- ホーム ---- */
+/* ---- ホーム：点検表の種類を選ぶ ---- */
 function home() {
   if (!Store.regs.length) {
     add(h('h2', {}, '最初に、現場の登録をします'),
       h('p', {}, '元請から配られた登録用紙の2次元バーコードを読み取ってください。'));
   } else {
-    add(h('h2', {}, '現場名を選ぶ'));
-    const last = Store.get('last');
-    [...Store.regs].sort((a, b) => (b.key === last) - (a.key === last)).forEach(r => {
-      const un = recsOf(r).filter(x => !x.sent).length;
-      add(h('button', { type: 'button', class: 'row', onclick: () => go('/site/' + keyPath(r)) },
-        h('b', {}, r.s.n), h('span', { class: 'sub' }, r.d.n), un > 0 && h('div', { class: 'ng' }, '未送信 ' + un + '件')));
+    add(h('h2', {}, '点検表を選ぶ'));
+    KINDS.filter(t => Store.regs.some(r => kindsOf(r).includes(t))).forEach(t => {
+      const sites = Store.regs.filter(r => kindsOf(r).includes(t)), un = Store.recs.filter(x => x.t === t && !x.sent).length;
+      add(h('button', { type: 'button', class: 'row', onclick: () => go('/kind/' + t) },
+        h('b', {}, TEIGI[t].name), h('span', { class: 'sub' }, sites.length === 1 ? sites[0].s.n : '現場 ' + sites.length + 'か所'),
+        un > 0 && h('div', { class: 'ng' }, '未送信 ' + un + '件')));
     });
   }
   add(btn('登録用紙を読み取る', () => go('/scan'), Store.regs.length ? '' : 'main'));
@@ -89,7 +101,7 @@ function home() {
 async function register(text) {
   try {
     const r = await Core.decode(text);
-    if (r.f.some(f => f.t !== TEIGI.id)) throw new Error('新しい種類の点検表が入っています。アプリを開き直してください。');
+    if (r.f.some(f => !TEIGI[f.t])) throw new Error('新しい種類の点検表が入っています。アプリを開き直してください。');
     const reg = Core.merge(regOf(r.s.i + '/' + r.d.i), r);
     await Store.saveReg(reg);
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
@@ -149,40 +161,57 @@ function scan() {
   })();
 }
 
-/* ---- 現場：重機を選ぶ ---- */
-function site(s, d) {
+/* ---- 点検表の種類：現場を選ぶ ---- */
+function kind(t) {
+  if (!TEIGI[t]) return go('/');
+  Store.set('kind', t);
+  $('title').textContent = TEIGI[t].name;
+  const last = Store.get('last'), regs = Store.regs.filter(r => kindsOf(r).includes(t));
+  if (!regs.length) return go('/');
+  add(h('h2', {}, '現場名を選ぶ'));
+  [...regs].sort((a, b) => (b.key === last) - (a.key === last)).forEach(r => {
+    const un = recsOf(r).filter(x => x.t === t && !x.sent).length;
+    add(h('button', { type: 'button', class: 'row', onclick: () => go(sitePath(r, t)) },
+      h('b', {}, r.s.n), h('span', { class: 'sub' }, r.d.n), un > 0 && h('div', { class: 'ng' }, '未送信 ' + un + '件')));
+  });
+}
+
+/* ---- 現場：点検する対象（重機・足場など）を選ぶ ---- */
+function site(s, d, t) {
   const reg = regOf(s + '/' + d);
-  if (!reg) return go('/');
+  if (!reg || !kindsOf(reg).includes(t)) return go('/');
   Store.set('last', reg.key);
+  Store.set('kind', t);
   $('title').textContent = reg.s.n;
-  const recs = recsOf(reg), today = Core.today(), un = recs.filter(r => !r.sent).length, T = TEIGI.target;
-  add(h('p', { class: 'sub' }, '元請：' + reg.g.n, h('br'), '業者：' + reg.d.n),
+  const D = TEIGI[t], T = D.target, list = reg.j.filter(m => m.t === t);
+  const recs = recsOf(reg), today = Core.today(), un = recs.filter(r => !r.sent).length, base = keyPath(reg) + '/' + t;
+  add(h('p', { class: 'sub' }, '点検表：' + D.name, h('br'), '元請：' + reg.g.n, h('br'), '業者：' + reg.d.n),
     reg.got.length < reg.total && h('p', { class: 'ng' }, '登録用紙があと' + (reg.total - reg.got.length) + '枚あります。最初の画面の「登録用紙を読み取る」で読み取ってください。'),
     h('h2', {}, T + 'を選ぶ'),
-    !reg.j.length && h('p', {}, T + 'がまだありません。下のボタンから追加してください。'));
-  reg.j.forEach(m => {
+    !list.length && h('p', {}, T + 'がまだありません。下のボタンから追加してください。'));
+  list.forEach(m => {
     const done = recs.find(r => r.m.i === m.i && r.date === today);
     add(h('div', { class: 'row' }, h('b', {}, Core.machineName(m)),
       done && h('div', {}, '本日点検済み' + (Core.hasNg(done) ? '（×あり）' : '')),
       m.e && m.e < today && h('div', { class: 'ng' }, '検査有効期限が切れています（' + m.e.replace(/-/g, '/') + '）'),
       h('div', { class: 'two' },
         btn(done ? '今日の点検を見る' : '点検する',
-          () => go('/check/' + keyPath(reg) + '/' + (done ? 'r/' + done.id : 'm/' + encodeURIComponent(m.i))), done ? '' : 'main'),
-        btn(T + 'の情報', () => go('/machine/' + keyPath(reg) + '/' + encodeURIComponent(m.i))))));
+          () => go('/check/' + base + '/' + (done ? 'r/' + done.id : 'm/' + encodeURIComponent(m.i))), done ? '' : 'main'),
+        btn(T + 'の情報', () => go('/machine/' + base + '/' + encodeURIComponent(m.i))))));
   });
-  add(btn(T + 'を追加', () => go('/machine/' + keyPath(reg) + '/new')),
+  add(btn(T + 'を追加', () => go('/machine/' + base + '/new')),
     h('h2', {}, '送信と履歴'),
     btn('元請に送信する' + (un ? '（未送信 ' + un + '件）' : ''), () => go('/send/' + keyPath(reg)), un ? 'main' : ''),
     btn('点検の履歴', () => go('/history/' + keyPath(reg))));
 }
 
-/* ---- 重機の追加・情報 ---- */
-function machine(s, d, id) {
+/* ---- 点検する対象（重機・足場など）の追加・情報 ---- */
+function machine(s, d, t, id) {
   const reg = regOf(s + '/' + d);
-  if (!reg) return go('/');
-  const isNew = id === 'new', T = TEIGI.target, found = reg.j.find(x => x.i === id);
-  if (!isNew && !found) return go('/site/' + keyPath(reg));
-  const m = isNew ? { i: Core.id('p'), n: '', g: '', e: '', k: '', ng: [], al: [], t: TEIGI.id, own: true } : copyOf(found);
+  if (!reg || !kindsOf(reg).includes(t)) return go('/');
+  const D = TEIGI[t], isNew = id === 'new', T = D.target, found = reg.j.find(x => x.i === id && x.t === t);
+  if (!isNew && !found) return go(sitePath(reg, t));
+  const m = isNew ? { i: Core.id('p'), n: '', g: '', e: '', k: '', ng: [], al: [], t, own: true } : copyOf(found);
   // 元請が登録した重機は、用紙で空欄だったところだけ入力できる
   const canE = m.own || !m.e || m.e2, canK = m.own || !m.k || m.k2;
   $('title').textContent = T + (isNew ? 'を追加' : 'の情報');
@@ -193,25 +222,25 @@ function machine(s, d, id) {
     add(h('label', { for: 'f-' + key }, label), e);
     return e;
   };
-  const n = field('n', '機種・型式（例：バックホウ 0.45m3）', m.own);
-  const g = field('g', '号機名（同じ機種が2台以上あるとき。例：1号機）', m.own);
-  const e = field('e', '検査有効期限', canE, { type: 'date' });
-  const k = field('k', '管理責任者', canK, { list: 'kanri' });
-  const items = Core.items(reg, TEIGI), boxes = {};
+  const n = field('n', D.target_n, m.own);
+  const g = D.gouki ? field('g', '号機名（同じ機種が2台以上あるとき。例：1号機）', m.own) : { value: m.g || '', focus() {} };
+  const e = D.kigen ? field('e', '検査有効期限', canE, { type: 'date' }) : { value: m.e || '' };
+  const k = field('k', D.sekinin, canK, { list: 'kanri' });
+  const items = Core.items(reg, D), boxes = {};
   add(h('datalist', { id: 'kanri' }, reg.k.map(x => h('option', { value: x }))),
     h('h2', {}, 'この' + T + 'にない項目'),
-    h('p', { class: 'sub' }, '排土板がないなど、点検できない項目だけにチェックを付けます。'),
+    h('p', { class: 'sub' }, D.ng_hint),
     items.map(i => {
       const c = boxes[i.i] = h('input', { type: 'checkbox', disabled: !m.own });
       c.checked = m.ng.includes(i.i);
-      return h('label', { class: 'chk' }, c, h('span', {}, i.p, h('br'), h('span', { class: 'sub' }, i.c)));
+      return h('label', { class: 'chk' }, c, h('span', { class: 'c' }, i.p ? [i.p, h('br'), h('span', { class: 'sub' }, i.c)] : [h('span', { class: 'sub' }, D.sections[i.k] + '：'), i.c]));
     }),
     btn('保存する', async () => {
       const v = { ...m, n: n.value.trim(), g: g.value.trim(), e: e.value, k: k.value.trim() };
-      if (!v.n) { msg('機種・型式を入力してください。', true); n.focus(); return; }
-      if (m.own && reg.j.some(x => x.i !== v.i && x.n === v.n && x.g === v.g)) {
-        msg('同じ名前の' + T + 'があります。見分けられるように号機名を入力してください。', true);
-        g.focus();
+      if (!v.n) { msg(D.target_n.split('（')[0] + 'を入力してください。', true); n.focus(); return; }
+      if (m.own && reg.j.some(x => x.i !== v.i && x.t === t && x.n === v.n && x.g === v.g)) {
+        msg('同じ名前の' + T + 'があります。' + (D.gouki ? '見分けられるように号機名を入力してください。' : '名前を変えてください。'), true);
+        (D.gouki ? g : n).focus();
         return;
       }
       if (m.own) v.ng = items.filter(i => boxes[i.i].checked).map(i => i.i);
@@ -224,22 +253,22 @@ function machine(s, d, id) {
       try { await Store.saveReg({ ...reg, j }); }
       catch (x) { msg('保存できませんでした。スマホの空き容量を確かめてください。', true); return; }
       notice = ['保存しました：' + Core.machineName(v)];
-      go('/site/' + keyPath(reg));
+      go(sitePath(reg, t));
     }, 'main'));
   if (m.own && !isNew) add(btn('この' + T + 'を一覧から消す', async () => {
     if (!await ask('「' + Core.machineName(m) + '」を一覧から消しますか？ 保存した点検結果は残ります。', '消す', 'やめる', 'del')) return;
     await Store.saveReg({ ...reg, j: reg.j.filter(x => x.i !== m.i) });
-    go('/site/' + keyPath(reg));
+    go(sitePath(reg, t));
   }, 'del'));
 }
 
 /* ---- 点検 ---- */
-function check(s, d, kind, id) {
+function check(s, d, t, how, id) {
   const reg = regOf(s + '/' + d);
-  if (!reg) return go('/');
-  const old = kind === 'r' ? Store.recs.find(r => r.id === id) : null, m = reg.j.find(x => x.i === id);
-  if (!old && !m) return go('/site/' + keyPath(reg));
-  const fresh = old ? copyOf(old) : Core.newRecord(reg, m, TEIGI, Store.get('person'));
+  if (!reg || !TEIGI[t]) return go('/');
+  const D = TEIGI[t], old = how === 'r' ? Store.recs.find(r => r.id === id && r.t === t) : null, m = reg.j.find(x => x.i === id && x.t === t);
+  if (!old && !m) return go(sitePath(reg, t));
+  const fresh = old ? copyOf(old) : Core.newRecord(reg, m, D, Store.get('person'));
   // 電話などで中断しても続きから入力できる。新しい点検は、その日の同じ項目のときだけ。
   const dkey = 'draft-' + id, draft = Store.get(dkey);
   const usable = draft && (old ? draft.updated === old.updated
@@ -255,18 +284,21 @@ function check(s, d, kind, id) {
   const person = h('input', { id: 'person', maxlength: 20, autocomplete: 'name' });
   person.value = rec.person;
   person.oninput = () => { rec.person = person.value; keep(); };
-  add(h('label', { for: 'date' }, '点検日'), date,
+  const law = Object.fromEntries(D.items.map(i => [i.i, i.law]));
+  add(h('p', { class: 'sub' }, D.name),
+    h('label', { for: 'date' }, '点検日'), date,
     h('label', { for: 'person' }, '点検者名（名字と名前の間を空ける）'), person,
-    h('p', { class: 'sub' }, TEIGI.marks));
+    h('p', { class: 'sub' }, D.marks), D.foot && h('p', { class: 'sub' }, '※' + D.foot));
 
   const els = {};
-  Object.entries(TEIGI.sections).forEach(([sec, name]) => {
+  Object.entries(D.sections).forEach(([sec, name]) => {
     const list = rec.items.filter(i => String(i.k) === sec);
     if (!list.length) return;
     add(h('h2', {}, name));
     list.forEach(i => {
       const a = rec.res[i.i] = rec.res[i.i] || {};
-      const box = els[i.i] = h('div', { class: 'item' }, h('b', {}, i.p), h('span', {}, i.c));
+      const box = els[i.i] = h('div', { class: 'item' }, i.p && h('b', {}, i.p), h('span', { class: 'c' }, i.c),
+        law[i.i] && h('span', { class: 'sub law' }, '（' + law[i.i] + '）'));
       add(box);
       if (a.r === '／') { box.append(h('p', { class: 'sub' }, '対象外')); return; }
       const text = (key, label) => {
@@ -277,7 +309,7 @@ function check(s, d, kind, id) {
       };
       const more = h('div', {}, text('a', '異常の内容'), text('b', '処置（例：使用を中止し、修理を依頼）'));
       const os = ['○', '×'].map(r => h('button', {
-        type: 'button', class: r === '×' ? 'x' : '', 'aria-label': i.p + ' ' + (r === '○' ? '異常なし' : '修理などが必要'),
+        type: 'button', class: r === '×' ? 'x' : '', 'aria-label': (i.p || i.c.slice(0, 30)) + ' ' + (r === '○' ? '異常なし' : '修理などが必要'),
         onclick: () => { a.r = r; paint(); box.classList.remove('miss'); keep(); }
       }, r));
       const paint = () => {
@@ -294,7 +326,7 @@ function check(s, d, kind, id) {
     rec.person = rec.person.trim();
     if (!rec.date || rec.date > Core.today()) { msg('点検日を確かめてください。先の日付は入れられません。', true); date.focus(); return; }
     if (!rec.person) { msg('点検者名を入力してください。', true); person.focus(); return; }
-    if (recsOf(reg).some(r => r.id !== rec.id && r.m.i === rec.m.i && r.date === rec.date)) {
+    if (recsOf(reg).some(r => r.id !== rec.id && r.t === rec.t && r.m.i === rec.m.i && r.date === rec.date)) {
       msg(Core.jpDate(rec.date) + 'の点検はもう保存されています。「点検の履歴」から直してください。', true);
       return;
     }
@@ -317,7 +349,7 @@ function check(s, d, kind, id) {
     Store.set(dkey, null);
     Store.set('person', out.person);
     notice = ['スマホに保存しました：' + Core.machineName(out.m) + '　' + Core.jpDate(out.date)];
-    go('/site/' + keyPath(reg));
+    go(sitePath(reg, t));
   }, 'main');
   add(save);
   if (!old) return;
@@ -329,7 +361,7 @@ function check(s, d, kind, id) {
       await Store.delRec(old.id);
       Store.set(dkey, null);
       notice = ['削除しました。'];
-      go('/site/' + keyPath(reg));
+      go(sitePath(reg, t));
     }, 'del'));
   }
 }
@@ -340,10 +372,10 @@ function hist(s, d) {
   const reg = regOf(s + '/' + d);
   if (!reg) return go('/');
   $('title').textContent = '点検の履歴';
-  const recs = sorted(recsOf(reg));
+  const recs = sorted(recsOf(reg)), many = kindsOf(reg).length > 1;
   add(!recs.length && h('p', {}, '保存した点検はまだありません。'),
-    recs.map(r => h('button', { type: 'button', class: 'row', onclick: () => go('/check/' + keyPath(reg) + '/r/' + r.id) },
-      h('b', {}, Core.jpDate(r.date) + '　' + Core.machineName(r.m)),
+    recs.map(r => h('button', { type: 'button', class: 'row', onclick: () => go('/check/' + keyPath(reg) + '/' + r.t + '/r/' + r.id) },
+      h('b', {}, Core.jpDate(r.date) + '　' + (many ? '［' + kindName(r) + '］' : '') + Core.machineName(r.m)),
       h('span', { class: 'sub' }, r.person + '　' + (r.sent ? '送信済み' : '')),
       !r.sent && h('span', { class: 'ng' }, '未送信'), Core.hasNg(r) && h('div', { class: 'ng' }, '×あり'))));
 }
@@ -353,7 +385,7 @@ function send(s, d) {
   const reg = regOf(s + '/' + d);
   if (!reg) return go('/');
   $('title').textContent = '元請に送信する';
-  const recs = sorted(recsOf(reg)), sel = new Set(recs.filter(r => !r.sent).map(r => r.id));
+  const recs = sorted(recsOf(reg)), sel = new Set(recs.filter(r => !r.sent).map(r => r.id)), many = kindsOf(reg).length > 1;
   if (!recs.length) { add(h('p', {}, '保存した点検はまだありません。')); return; }
   const picked = () => recs.filter(r => sel.has(r.id));
   const file = () => new File([Core.pack(picked(), TEIGI)],
@@ -364,7 +396,7 @@ function send(s, d) {
     const now = Date.now();
     for (const r of list) await Store.saveRec({ ...r, sent: now });
     notice = [list.length + '件を送信済みにしました。'];
-    go('/site/' + keyPath(reg));
+    go(sitePath(reg, kindsOf(reg).includes(Store.get('kind')) ? Store.get('kind') : kindsOf(reg)[0]));
   };
   const b1 = btn('', async () => {
     const files = [file()];
@@ -372,7 +404,7 @@ function send(s, d) {
       msg('このスマホでは添付の画面を開けません。「ファイルとして保存」を使ってください。', true);
       return;
     }
-    try { await navigator.share({ files, ...Core.mail(reg, picked()) }); }
+    try { await navigator.share({ files, ...Core.mail(reg, picked(), TEIGI) }); }
     catch (e) {
       const quit = e.name === 'AbortError';
       msg(quit ? '送信をやめました。' : '送信の画面を開けませんでした。「ファイルとして保存」を使ってください。', !quit);
@@ -400,7 +432,7 @@ function send(s, d) {
     recs.slice(0, 200).map(r => {
       const c = h('input', { type: 'checkbox', onchange: () => { if (c.checked) sel.add(r.id); else sel.delete(r.id); paint(); } });
       c.checked = sel.has(r.id);
-      return h('label', { class: 'chk' }, c, h('span', {}, Core.jpDate(r.date) + '　' + Core.machineName(r.m), h('br'),
+      return h('label', { class: 'chk' }, c, h('span', {}, Core.jpDate(r.date) + '　' + (many ? '［' + kindName(r) + '］' : '') + Core.machineName(r.m), h('br'),
         h('span', { class: 'sub' }, r.person + (Core.hasNg(r) ? '　×あり' : '') + (r.sent ? '　送信済み' : ''))));
     }),
     h('h2', {}, '3. メールアプリを選んで送信'), b1, b2);
@@ -410,7 +442,7 @@ function send(s, d) {
 /* ---- 起動 ---- */
 (async () => {
   try {
-    TEIGI = await (await fetch('teigi/sharyo.json')).json();
+    await Promise.all(KINDS.map(async t => { TEIGI[t] = await (await fetch('teigi/' + t + '.json')).json(); }));
     await Store.open();
   } catch (e) {
     msg('アプリを開けませんでした。電波のある場所で開き直してください。（' + e.message + '）', true);

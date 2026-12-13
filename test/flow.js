@@ -19,8 +19,12 @@
     await wait(() => window.ready, '起動');
     await has('登録しました：見本第1工事');
     ok(!location.href.includes('#s='), 'URLに登録内容が残っている');
-    await tap('見本第1工事');
+    // ホーム：使う点検表が並ぶ → 種類 → 現場 → 対象
+    await has('足場 点検');
+    ok(!document.body.innerText.includes('地山の掘削'), '使わない点検表が出ている');
+    await tap('車両系建設機械'); await tap('見本第1工事');
     await has('バックホウ 0.45m3　1号機');
+    ok(!document.body.innerText.includes('1工区 枠組足場'), '足場が重機の一覧に出ている');
     // 点検：途中で入力漏れ → ×の入力 → 保存
     await tap('点検する');
     await has('バックモニター'); await has('ミラー');
@@ -59,19 +63,30 @@
     ok(document.getElementById('person').value === '見本 太郎', '点検者名が引き継がれない');
     all().forEach(b => b.querySelector('.ox button').click());
     await tap('点検結果を保存する'); await has('スマホに保存しました：ブルドーザ');
-    // 送信
-    await tap('元請に送信する（未送信 2件）');
-    await has('tenken@example.com');
-    await tap('メールで送信（2件）');
+    // 足場の点検：ホーム → 足場 → 現場 → 足場を選ぶ
+    await tap('‹ 戻る'); await tap('‹ 戻る'); await has('点検表を選ぶ');
+    await tap('足場 点検'); await tap('見本第1工事'); await has('足場を選ぶ');
+    await tap('点検する', await wait(() => [...document.querySelectorAll('.row')].find(r => r.textContent.includes('1工区 枠組足場')), '足場'));
+    await has('作業床は巾４０ｃｍ'); await has('安衛則563'); await has('別途点検表');
+    ok(document.querySelectorAll('.item').length === 19, '足場の項目数が19でない');
+    ok(document.getElementById('person').value === '見本 太郎', '足場でも点検者名が入る');
+    all().filter(b => b.querySelector('.ox')).forEach(b => b.querySelector('.ox button').click());
+    ok(all().filter(b => !b.querySelector('.ox')).length === 1, '対象外の項目が1つでない');
+    await tap('点検結果を保存する'); await has('スマホに保存しました：1工区 枠組足場'); await has('本日点検済み');
+    // 送信（重機2件・足場1件をまとめて）
+    await tap('元請に送信する（未送信 3件）');
+    await has('tenken@example.com'); await has('［足場］');
+    await tap('メールで送信（3件）');
     await wait(() => shared, '共有');
     data = await shared.files[0].text();
     shots.file = shared.files[0].name; shots.title = shared.title; shots.text = shared.text;
-    await tap('送信できた'); await has('2件を送信済みにしました');
+    ok(shared.title.startsWith('【点検】') && shared.text.includes('足場 点検'), 'メールの件名・本文');
+    await tap('送信できた'); await has('3件を送信済みにしました');
     ok(!document.body.innerText.includes('未送信'), '送信後も未送信が残る');
     await tap('点検の履歴'); await has('送信済み');
     // 読み直しても残る
     await Store.open();
-    ok(Store.recs.length === 2 && Store.recs.every(r => r.sent), '保存が残っていない');
+    ok(Store.recs.length === 3 && Store.recs.every(r => r.sent), '保存が残っていない');
     // 登録用紙の読み直し：追加した重機は残る。古い用紙は断る
     const reg = Store.regs[0], own = reg.j.filter(m => m.own);
     ok(own.length === 1, '追加した重機の数');

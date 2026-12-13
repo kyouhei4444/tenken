@@ -16,10 +16,12 @@ PC = Path(__file__).resolve().parent
 ROOT = PC.parent
 EXE = PC / '工事点検アプリ.exe'
 
-if not (PC / 'youshiki' / 'sharyo.xlsx').exists():
-    sys.exit('様式 youshiki/sharyo.xlsx がありません。先に make_youshiki.py で作ってください。')
+NEED = ('sharyo', 'ashiba', 'dodome', 'jiyama', 'wire')
+if any(not (PC / 'youshiki' / f'{n}.xlsx').exists() for n in NEED):
+    sys.exit('様式 youshiki/*.xlsx が足りません。先に make_youshiki.py で作ってください。')
 tmp = Path(tempfile.mkdtemp())
-datas = {PC / 'web': 'pc/web', PC / 'youshiki' / 'sharyo.xlsx': 'pc/youshiki', ROOT / 'teigi': 'teigi', ROOT / 'icons': 'icons'}
+datas = {PC / 'web': 'pc/web', ROOT / 'teigi': 'teigi', ROOT / 'icons': 'icons'} | \
+    {PC / 'youshiki' / f'{n}.xlsx': 'pc/youshiki' for n in NEED}
 cmd = [sys.executable, '-m', 'PyInstaller', '--noconfirm', '--log-level', 'WARN', '--onefile', '--windowed', '--noupx',
        '--name', 'koji-tenken', '--icon', str(ROOT / 'icons' / 'app.ico'),
        '--distpath', str(tmp / 'dist'), '--workpath', str(tmp / 'work'), '--specpath', str(tmp)]

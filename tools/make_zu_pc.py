@@ -60,7 +60,7 @@ def main():
         c.js("document.querySelectorAll('.ring').forEach(x=>x.remove())")
 
     def top(text):                                # 見出しの位置
-        return c.js(f"return [...document.querySelectorAll('h2')].find(x=>x.textContent.startsWith('{text}')).getBoundingClientRect().top+scrollY") - 14
+        return c.js(f"return [...document.querySelectorAll('h2,h3')].find(x=>x.textContent.startsWith('{text}')).getBoundingClientRect().top+scrollY") - 14
     try:
         c.size(640, 2000, 2, True)                      # 高さは、スクロールバーで幅が変わらないように大きく取る
         c.go(f'http://127.0.0.1:{PORT}/')

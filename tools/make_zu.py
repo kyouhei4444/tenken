@@ -52,6 +52,8 @@ def main():
     d = b.add_kumi({'s': g, 'n': '見本土木有限会社'})
     b.set_kikai({'s': g, 'd': d, 'n': 'バックホウ 0.45m3', 'g': '1号機', 'e': '2030-03-31', 'k': '見本 花子', 'ng': []})
     b.set_kikai({'s': g, 'd': d, 'n': '振動ローラ 4t', 'g': '', 'e': '2030-06-30', 'k': '', 'ng': ['8', '9']})
+    b.set_use({'s': g, 't': 'ashiba', 'use': True})
+    b.set_kikai({'s': g, 'd': d, 't': 'ashiba', 'n': '1工区 枠組足場', 'k': '見本 花子', 'ng': []})
     frag = urlsplit(b.make_sheets(g, d)[0]['url']).fragment
 
     ZU.mkdir(exist_ok=True)
@@ -92,10 +94,12 @@ def main():
           await tap('登録用紙を読み取る'); await wait(() => document.querySelector('video') && document.querySelector('video').videoWidth, '映像'); await new Promise(r => setTimeout(r, 700));''')
         shot('yomitori', 460)
         open_('#' + frag)
-        c.js("msg('');ring(find('見本川'))")
-        shot('genba', 222)
+        c.js("msg('');ring(find('車両系建設機械'))")
+        shot('genba', 300)
+        c.js("await tap('車両系建設機械');ring(find('見本川'))")
+        shot('genba2', 200)
         c.js("await tap('見本川');ring(find('点検する'))")
-        shot('kikai', 470)
+        shot('kikai', 500)
         c.js("await tap('点検する');type('person','見本 太郎');ring(document.getElementById('person'))")
         shot('namae', 300)
         c.js("const a=[...document.querySelectorAll('.item')];a.slice(0,3).forEach(b=>b.querySelector('.ox button').click());scrollTo(0,a[0].getBoundingClientRect().top+scrollY-110);"

@@ -87,22 +87,25 @@ const Core = {
   hasNg: rec => Object.values(rec.res).some(a => a.r === '×'),
   machineName: m => m.n + (m.g ? '　' + m.g : ''),
 
-  // 送信する点検データ。標準項目は番号だけ、追加項目は文言も入れる。
-  pack(recs, teigi) {
-    const std = new Set(teigi.items.map(i => i.i));
+  // 送信する点検データ。標準項目は番号だけ、追加項目は文言も入れる。teigis は種類ごとの定義 {sharyo: …}
+  pack(recs, teigis) {
+    const std = t => new Set(teigis[t].items.map(i => i.i));
     return JSON.stringify({
       app: 'koji-tenken', v: 1, made: Date.now(),
-      r: recs.map(({ sent, ...r }) => ({ ...r, items: r.items.map(i => std.has(i.i) ? { i: i.i } : i) }))
+      r: recs.map(({ sent, ...r }) => { const s = std(r.t); return { ...r, items: r.items.map(i => s.has(i.i) ? { i: i.i } : i) }; })
     }, null, 1);
   },
-  mail(reg, recs) {
+  mail(reg, recs, teigis) {
     const days = recs.map(r => r.date).sort(), a = days[0], b = days[days.length - 1];
     const md = s => Number(s.slice(5, 7)) + '/' + Number(s.slice(8));
-    const list = [...recs].sort((x, y) => (x.date + x.m.n).localeCompare(y.date + y.m.n))
-      .map(r => md(r.date) + '　' + this.machineName(r.m) + '　' + (this.hasNg(r) ? '×あり' : '異常なし') + '　' + r.person);
+    const kinds = [...new Set(recs.map(r => r.t))], one = kinds.length === 1 && kinds[0] === 'sharyo' ? '始業前点検' : '点検';
+    const list = [...recs].sort((x, y) => (x.date + x.t + x.m.n).localeCompare(y.date + y.t + y.m.n))
+      .map(r => md(r.date) + '　' + (kinds.length > 1 ? '［' + teigis[r.t].target + '］' : '') + this.machineName(r.m) + '　' +
+        (this.hasNg(r) ? '×あり' : '異常なし') + '　' + r.person);
     return {
-      title: '【始業前点検】' + reg.s.n + '　' + (a === b ? md(a) : md(a) + '〜' + md(b)),
-      text: [reg.g.n + ' 御中', '', '始業前点検の結果を送ります。', '現場名：' + reg.s.n, '業者名：' + reg.d.n, '',
+      title: '【' + one + '】' + reg.s.n + '　' + (a === b ? md(a) : md(a) + '〜' + md(b)),
+      text: [reg.g.n + ' 御中', '', one + 'の結果を送ります。', '点検表：' + kinds.map(t => teigis[t].name).join('、'),
+        '現場名：' + reg.s.n, '業者名：' + reg.d.n, '',
         ...list, '', '添付ファイルを「工事点検アプリ（パソコン用）」で取り込んでください。'].join('\n')
     };
   }

@@ -1,15 +1,18 @@
 # -*- coding: utf-8 -*-
-"""月の点検表（Excel）を作る。様式 youshiki/sharyo.xlsx に書き込むだけで、罫線や印刷設定は様式のまま。
+"""月の点検表（Excel）を作る。様式 youshiki/*.xlsx に書き込むだけで、罫線や印刷設定は様式のまま。
 Excel が入っていないパソコンでも作れる（openpyxl）。"""
+import calendar
 import copy
 import datetime
 import math
 import re
+import unicodedata
 from pathlib import Path
 
 import openpyxl
 from openpyxl.formatting.formatting import ConditionalFormattingList
-from openpyxl.styles import Alignment, Border, Font, Side
+from openpyxl.styles import Border, Font, Side
+from openpyxl.styles.cell_style import StyleArray
 from openpyxl.utils import get_column_letter as L
 
 TOP, ROWS = 10, 13               # 点検項目の最初の行と、様式にある行数（12項目＋予備1行）
@@ -166,31 +169,173 @@ def fill(ws, base, d):
     return notes
 
 
-def make(template, path, sheets):
-    """sheets = [{genba, basho, bango, shocho, sub, kanri, kikai, kigen, y, m, sections, items, days:{日: 点検}}]"""
+def tlen(s):
+    """全角1・半角0.5で数えた長さ。"""
+    return sum(0.5 if unicodedata.east_asian_width(ch) in 'NaH' else 1 for ch in s)
+
+
+def shift(ws, r1, r2, delta, ncol):
+    """r1〜r2行（値・書式・高さ・結合）を delta 行ずらす。delta は負でもよい。"""
+    if not delta:
+        return
+    hit = unmerge(ws, r1, r2)
+    snap = {(r, c): (ws.cell(r, c).value, copy.copy(ws.cell(r, c)._style)) for r in range(r1, r2 + 1) for c in range(1, ncol + 1)}
+    hs = {r: ws.row_dimensions[r].height for r in range(r1, r2 + 1)}
+    for r in range(r1, r2 + 1):
+        for c in range(1, ncol + 1):
+            ws.cell(r, c).value, ws.cell(r, c)._style = None, StyleArray()
+        ws.row_dimensions[r].height = None
+    for (r, c), (v, s) in snap.items():
+        ws.cell(r + delta, c).value, ws.cell(r + delta, c)._style = v, s
+    for r, hh in hs.items():
+        ws.row_dimensions[r + delta].height = hh
+    for b in hit:
+        merge(ws, b[0], b[1] + delta, b[2], b[3] + delta)
+
+
+def fill_list(ws, base, d, x):
+    """足場・土止め支保工・地山の掘削・玉掛け用具の様式（区分｜項目｜1〜31日｜備考（法令））に1か月分を書く。
+    位置は teigi の xl。項目の行は作り直し、項目が様式の行数と違えば下の欄（異常処置〜点検記号）をずらす。"""
+    top, end, ncol = x['top'], x['top'] + x['rows'] - 1, openpyxl.utils.column_index_from_string(x['print'])
+    s0, s1 = x['sec']
+    t0, t1 = x['text']
+    l0, l1 = x['law']
+    day1, size = x['day1'], x['font']
+    # 1行ずつの並び：('item', 項目, 区分内の番号) / ('spare',) / ('foot', 文)。区分ごとに予備の空行を付ける
+    blocks = []
+    for key, name in d['sections'].items():
+        its = [i for i in d['items'] if str(i['k']) == key]
+        if its:
+            blocks.append((name, [('item', i, n) for n, i in enumerate(its, 1)] + [('spare',)] * x.get('spare', 0)))
+    if d.get('foot'):
+        blocks.append(('', [('foot', d['foot'])]))
+    total = sum(len(b[1]) for b in blocks)
+    delta, last = total - x['rows'], top + total - 1
+    style = {k: {c: copy.copy(ws.cell(r, c)._style) for c in range(1, ncol + 1)} for k, r in (('first', top), ('mid', top + 1), ('last', end))}
+    bottom = {c: ws.cell(end, c).border.bottom for c in range(1, ncol + 1)}
+    sec_style = copy.copy(ws.cell(top, s0)._style)
+    base_h = min(ws.row_dimensions[r].height or 15 for r in range(top, end + 1))     # 1行の項目の高さ
+    unmerge(ws, top, end)
+    shift(ws, end + 1, x['end'], delta, ncol)
+    for r in range(top, max(last, end) + 1):          # 様式より項目が少なければ、余った行は下の欄が上書きしている
+        if r > last:
+            break
+        src = style['first' if r == top else 'last' if r == last else 'mid']
+        for c in range(1, ncol + 1):
+            ws.cell(r, c).value, ws.cell(r, c)._style = None, copy.copy(src[c])
+        ws.row_dimensions[r].height = base_h
+        merge(ws, t0, r, t1, r)
+        if l1 > l0:
+            merge(ws, l0, r, l1, r)
+    rows, r = [], top
+    for name, lines in blocks:
+        r0, r1 = r, r + len(lines) - 1
+        for q, ln in enumerate(lines, r0):
+            ws.cell(q, s0)._style = copy.copy(sec_style)
+            if ln[0] == 'item':
+                i, n = ln[1], ln[2]
+                text = (f'{n}.' if x.get('num') else '') + i['c']
+                lines_n = sum(max(1, math.ceil(tlen(p) / x['cpl'])) for p in text.split('\n'))
+                fs = size - 1 if lines_n > 3 else size
+                c = put(ws, f'{L(t0)}{q}', text, wrap_text=True, shrink_to_fit=False, horizontal='left', vertical='center')
+                c.font = Font(name=FONT, sz=fs)
+                ws.row_dimensions[q].height = max(base_h, round(lines_n * fs * 1.5 + 4.5, 2))
+                if i.get('law'):
+                    c = put(ws, f'{L(l0)}{q}', f"（{i['law']}）", shrink_to_fit=True, wrap_text=False, horizontal='left', vertical='center')
+                    c.font = Font(name=FONT, sz=9)
+                rows.append((q, i))
+            elif ln[0] == 'foot':
+                c = put(ws, f'{L(t0)}{q}', ln[1], wrap_text=True, shrink_to_fit=False, horizontal='left', vertical='center')
+                c.font = Font(name=FONT, sz=size)
+                ws.row_dimensions[q].height = max(base_h, round(math.ceil(tlen(ln[1]) / x['cpl']) * size * 1.5 + 4.5, 2))
+        if s1 > s0 or r1 > r0:
+            merge(ws, s0, r0, s1, r1)
+        if name:
+            put(ws, f'{L(s0)}{r0}', name)
+            room = sum(ws.row_dimensions[q].height or base_h for q in range(r0, r1 + 1))
+            ws.cell(r0, s0).font = Font(name=FONT, sz=max(5, min(9, int(room / max(1, len(name)) * 0.8))))
+        if r1 < last:                                  # 区分の境目に、様式の最後の行と同じ下罫線を引く
+            for c in range(1, ncol + 1):
+                b = ws.cell(r1, c).border
+                ws.cell(r1, c).border = Border(left=b.left, right=b.right, top=b.top, bottom=bottom[c])
+        r = r1 + 1
+    # 見出し
+    for key, ref in x['head'].items():
+        put(ws, ref, d.get(key) or None, shrink_to_fit=True, wrap_text=False)
+    if 'target' not in x['head']:
+        put(ws, x['title'], f"{base[x['title']].value}　（{d['kikai']}）", shrink_to_fit=True)
+    ws[x['year']], ws[x['month']] = d['y'] - 2018, d['m']
+    days = calendar.monthrange(d['y'], d['m'])[1]
+    who, fix = x['day'] + 2, end + 1 + delta          # 点検者名の行、異常処置の行
+    notes = []
+    for n in range(1, 32):
+        c = L(day1 + n - 1)
+        ok = n <= days
+        ws[f"{c}{x['day']}"] = n if ok else None
+        ws[f"{c}{x['day'] + 1}"] = '月火水木金土日'[datetime.date(d['y'], d['m'], n).weekday()] if ok else None
+        rec = d['days'].get(n) if ok else None
+        if not rec:
+            continue
+        name = re.split(r'[\s　]+', rec['person'].strip())[0]
+        put(ws, f'{c}{who}', name, textRotation=255, shrink_to_fit=False)
+        ws[f'{c}{who}'].font = Font(name=FONT, sz=max(4, min(10, int(22 / max(1, len(name))))))
+        fixes = []
+        for q, i in rows:
+            a = rec['res'].get(i['i'])
+            if not a:
+                continue
+            ws[f'{c}{q}'] = a['r']
+            if a['r'] == '×':
+                fixes.append(a['b'])
+                notes.append(n)
+        if fixes:
+            short = len(fixes) == 1 and len(fixes[0]) <= 6
+            put(ws, f'{c}{fix}', fixes[0] if short else '一覧参照', textRotation=255)
+            ws[f'{c}{fix}'].font = Font(name=FONT, sz=8)
+    # 土日の色（条件付き書式）を、項目の行に合わせて付け直す
+    ws.conditional_formatting = ConditionalFormattingList()
+    for cf in base.conditional_formatting:
+        refs = []
+        for g in cf.sqref.ranges:
+            b = list(g.bounds)
+            if b[3] == end:
+                b[3] = last
+            refs.append(f'{L(b[0])}{b[1]}:{L(b[2])}{b[3]}')
+        for rule in cf.rules:
+            ws.conditional_formatting.add(' '.join(refs), copy.copy(rule))
+    ws.print_area = f"A1:{x['print']}{x['end'] + delta}"
+    ws.page_setup.scale = None
+    ws.sheet_properties.pageSetUpPr = openpyxl.worksheet.properties.PageSetupProperties(fitToPage=True)
+    ws.page_setup.fitToWidth = ws.page_setup.fitToHeight = 1
+    return notes
+
+
+def make(template, path, sheets, title='機種・型式'):
+    """sheets = [{genba, basho, bango, shocho, sub, kanri, kikai, kigen, y, m, sections, items, days:{日: 点検}, xl, foot}]
+    xl があれば fill_list（足場など）、なければ車両系の fill で書く。"""
     wb = openpyxl.load_workbook(template)
     base, rows, used = wb.active, [], set()
     for d in sheets:
         ws = wb.copy_worksheet(base)
-        t = re.sub(r"[\\/*?:\[\]']", ' ', d['kikai']).strip()[:26] or '重機'
+        t = re.sub(r"[\\/*?:\[\]']", ' ', d['kikai']).strip()[:26] or '点検表'
         name, n = t, 2
         while name.lower() in used:
             name, n = f'{t}({n})', n + 1
         used.add(name.lower())
         ws.title = name
-        if fill(ws, base, d):
+        if fill_list(ws, base, d, d['xl']) if d.get('xl') else fill(ws, base, d):
             for n, r in sorted(d['days'].items()):
                 for i in d['items']:
                     a = r['res'].get(i['i'])
                     if a and a['r'] == '×':
-                        rows.append([f"{d['m']}/{n}", d['sub'], d['kikai'], i['p'], i['c'], a['a'], a['b'], r['person']])
+                        rows.append([f"{d['m']}/{n}", d['sub'], d['kikai'], i.get('p') or d['sections'][str(i['k'])], i['c'], a['a'], a['b'], r['person']])
     wb.remove(base)
     if rows:
         ws = wb.create_sheet('異常処置一覧')
         line = Side(style='thin')
         ws['A1'] = f"異常処置一覧　{sheets[0]['genba']}　令和{sheets[0]['y'] - 2018}年{sheets[0]['m']}月"
         ws['A1'].font = Font(name=FONT, sz=14, b=True)
-        for r, row in enumerate([['月日', '協力業者', '機種・型式', '点検箇所', '点検内容', '異常の内容', '処置', '点検者']] + rows, 3):
+        for r, row in enumerate([['月日', '協力業者', title, '点検箇所', '点検内容', '異常の内容', '処置', '点検者']] + rows, 3):
             for c, v in enumerate(row, 1):
                 x = put(ws, f'{L(c)}{r}', v, wrap_text=True, vertical='center', horizontal='center' if r == 3 or c == 1 else 'left')
                 x.font = Font(name=FONT, sz=10, b=r == 3)
@@ -207,33 +352,36 @@ def make(template, path, sheets):
     wb.save(path)
 
 
-def build(book, s, ym, teigi, template, folder):
-    """登録と点検データから、その現場・月の点検表を作ってパスを返す。"""
-    mon, g = book.month(s, ym), book.find('genba', s)
+def build(book, s, ym, teigi, youshiki, folder, t='sharyo'):
+    """登録と点検データから、その現場・月・点検表の種類の点検表を作ってパスを返す。youshiki は様式のフォルダー。"""
+    mon, g, tg = book.month(s, ym, t), book.find('genba', s), teigi[t]
     subs, sheets = {x['i']: x['n'] for x in book.d['sub']}, []
     for row in mon['rows']:
         if not row['days']:
             continue
         k, use = row['kikai'], {n: x['use'] for n, x in row['days'].items()}
-        t = teigi[k['t']]
         # 月の途中で点検項目が変わったら、変更前後の項目をすべて並べる
         seen = {i['i']: i for r in use.values() for i in r['items']}
-        std = [i['i'] for i in t['items']]
-        order = [seen[i] for i in std if i in seen] + [v for i, v in seen.items() if i not in std]
+        std = {i['i']: i for i in tg['items']}
+        order = [{**seen[i], **({'law': std[i]['law']} if std[i].get('law') else {})} for i in std if i in seen] + \
+            [v for i, v in seen.items() if i not in std]
         newest = use[max(use)]['m']
         limit = k['e'] or newest['e']
         sheets.append({
             'genba': g['n'], 'basho': g['basho'], 'bango': g['bango'], 'shocho': g['shocho'], 'sub': subs[k['d']],
-            'kanri': k['k'] or newest['k'], 'kikai': k['n'] + (f"　{k['g']}" if k['g'] else ''),
+            'kanri': k['k'] or newest['k'], 'kikai': k['n'] + (f"　{k['g']}" if k['g'] else ''), 'target': k['n'],
             'kigen': era(datetime.date.fromisoformat(limit)) if limit else '', 'y': mon['y'], 'm': mon['m'],
-            'sections': t['sections'], 'items': [i for sec in t['sections'] for i in order if str(i['k']) == sec], 'days': use})
+            'sections': tg['sections'], 'items': [i for sec in tg['sections'] for i in order if str(i['k']) == sec], 'days': use,
+            'xl': tg.get('xl'), 'foot': tg.get('foot')})
     if not sheets:
         return None
-    folder = Path(folder)
+    folder, yd = Path(folder), Path(youshiki)
+    yd = yd if yd.is_dir() else yd.parent
     folder.mkdir(parents=True, exist_ok=True)
-    stem = f"始業前点検表_{re.sub(r'[\\/:*?\"<>|]', '_', g['n'])}_R{mon['y'] - 2018}-{mon['m']:02d}"
+    stem = f"{tg['file']}_{re.sub(r'[\\/:*?\"<>|]', '_', g['n'])}_R{mon['y'] - 2018}-{mon['m']:02d}"
     path, n = folder / f'{stem}.xlsx', 2
     while path.exists():                       # 前に作ったもの（押印・手直し済みかもしれない）は上書きしない
         path, n = folder / f'{stem}({n}).xlsx', n + 1
-    make(template, path, sheets)
+    make(yd / (tg['xl']['file'] if tg.get('xl') else 'sharyo.xlsx'), path, sheets,
+         '機種・型式' if t == 'sharyo' else tg['target'])
     return path

@@ -71,9 +71,9 @@ svg text{font-family:"BIZ UDPGothic","Yu Gothic",Meiryo,sans-serif}
 </div>
 <p style="font-size:9.5pt;margin-top:1.5mm">iPhone：「…」がなければ共有ボタンから。「ホーム画面に追加」が見えなければ、下へ動かすか「その他」を押します。「Webアプリとして開く」はオンのままにします。</p></div>
 <div class="s"><h2><i>3</i>ホーム画面から開く</h2>
-<div style="display:flex;gap:4mm;align-items:center;margin-bottom:2mm"><img src="/icon.png" alt="工事点検アプリのアイコン" style="width:17mm;border:0;border-radius:4mm"><p style="margin:0">このアイコン<b>「工事点検」</b>を押します。<b>現場名が出れば登録は完了</b>です。</p></div>
-<img src="/zu/genba.png" alt="現場名が出た画面"></div>
-<div class="s"><h2><i>4</i>現場名が出ないとき</h2>
+<div style="display:flex;gap:4mm;align-items:center;margin-bottom:2mm"><img src="/icon.png" alt="工事点検アプリのアイコン" style="width:17mm;border:0;border-radius:4mm"><p style="margin:0">このアイコン<b>「工事点検」</b>を押します。<b>点検表の名前と現場名が出れば登録は完了</b>です。</p></div>
+<img src="/zu/genba.png" alt="点検表の名前が出た画面"></div>
+<div class="s"><h2><i>4</i>点検表の名前が出ないとき</h2>
 <p><b>「登録用紙を読み取る」</b>を押して、同じ用紙をもう一度映します。<b class="r">iPhoneは必ず必要です。</b></p>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:3mm;align-items:start"><img src="/zu/hajime.png" alt="登録用紙を読み取るボタン"><img src="/zu/yomitori.png" alt="読み取りの画面"></div>
 <p style="font-size:10pt;margin-top:1.5mm">カメラを使ってよいか聞かれたら「許可」を押します。</p></div>
@@ -85,23 +85,24 @@ svg text{font-family:"BIZ UDPGothic","Yu Gothic",Meiryo,sans-serif}
 <section>
 <div class="top"><span>工事点検アプリの使い方</span><span>{{who}}</span></div>
 <h1>2. 毎日　作業を始める前に点検する</h1>
-<p class="lead">重機ごとに1日1回行います。<b>電波がない場所でも点検と保存ができます。</b></p>
+<p class="lead">重機・足場など、点検するものごとに1日1回行います。<b>電波がない場所でも点検と保存ができます。</b></p>
 <div class="g c3" style="grid-template-rows:auto auto;align-content:start;row-gap:8mm">
-<div class="s"><h2><i>1</i>現場名を押す</h2><p>「工事点検」を開いて、今日の現場を選びます。</p><img src="/zu/genba.png" alt="現場名を選ぶ画面"></div>
-<div class="s"><h2><i>2</i>「点検する」を押す</h2><p>使う重機の「点検する」を押します。</p><img src="/zu/kikai.png" alt="重機を選ぶ画面"></div>
+<div class="s"><h2><i>1</i>点検表と現場名を押す</h2><p>「工事点検」を開いて、点検表（重機・足場など）を押し、次に今日の現場名を押します。</p>
+<div style="display:grid;gap:2mm"><img src="/zu/genba.png" alt="点検表を選ぶ画面"><img src="/zu/genba2.png" alt="現場名を選ぶ画面"></div></div>
+<div class="s"><h2><i>2</i>「点検する」を押す</h2><p>点検する重機（足場・掘削箇所など）の「点検する」を押します。</p><img src="/zu/kikai.png" alt="重機を選ぶ画面"></div>
 <div class="s"><h2><i>3</i>名前を入れる</h2><p>名字と名前の間を空けます。次からは自動で入ります。</p><img src="/zu/namae.png" alt="点検者名の画面"></div>
-<div class="s"><h2><i>4</i>○か×を押す</h2><p>重機を確かめながら、全部の項目を押します。</p><img src="/zu/marubatsu.png" alt="○×を押す画面"></div>
+<div class="s"><h2><i>4</i>○か×を押す</h2><p>現物を確かめながら、全部の項目を押します。</p><img src="/zu/marubatsu.png" alt="○×を押す画面"></div>
 <div class="s"><h2><i>5</i>×のときは書く</h2><p>異常の内容と、どう処置したかを書きます。</p><img src="/zu/batsu.png" alt="異常の内容と処置を書く画面"></div>
 <div class="s"><h2><i>6</i>保存する</h2><p>一番下の「点検結果を保存する」を押します。</p><img src="/zu/hozon.png" alt="保存ボタンの画面"><p style="margin-top:2mm">押し忘れがあると、その項目が赤くなります。</p></div>
 </div>
-<div class="note"><b>○ 異常なし　　× 修理・交換・調整が必要</b><br>×があるときは、すぐに職長・元請に知らせてください。保存しただけでは元請に伝わりません。</div>
+<div class="note"><b>○ 異常なし（良）　　× 修理・交換・調整が必要（否）</b><br>×があるときは、すぐに職長・元請に知らせてください。保存しただけでは元請に伝わりません。</div>
 <div class="pg">2 / 4</div>
 </section>
 
 <section>
 <div class="top"><span>工事点検アプリの使い方</span><span>{{who}}</span></div>
 <h1>3. 点検結果を元請に送る</h1>
-<p class="lead">電波のある場所で、スマホのメールを使って送ります。何日分かをまとめて送ることもできます。</p>
+<p class="lead">電波のある場所で、スマホのメールを使って送ります。何日分か・何種類かの点検表をまとめて送ることもできます。</p>
 <div class="g c3" style="grid-template-rows:auto auto;align-content:start;row-gap:8mm">
 <div class="s"><h2><i>1</i>送信の画面を開く</h2><p>現場の画面を下へ動かし、「元請に送信する」を押します。</p><img src="/zu/okuru.png" alt="元請に送信するボタン"></div>
 <div class="s"><h2><i>2</i>宛先をコピーする</h2><p>①宛先をコピーしてから、②「メールで送信」を押します。</p><img src="/zu/soushin.png" alt="送信の画面"></div>
@@ -124,8 +125,8 @@ svg text{font-family:"BIZ UDPGothic","Yu Gothic",Meiryo,sans-serif}
 <div class="top"><span>工事点検アプリの使い方</span><span>{{who}}</span></div>
 <h1>4. こんなときは</h1>
 <div class="g c3" style="flex:none;margin-top:4mm">
-<div class="s"><h2 style="padding-left:0">重機が増えたとき</h2><p>①現場の画面で「重機を追加」を押します。</p><img src="/zu/tsuika1.png" alt="重機を追加するボタン"><p style="margin-top:2mm">同じ機種が2台以上あるときは、号機名も入れます。</p></div>
-<div class="s"><h2 style="padding-left:0">&nbsp;</h2><p>②機種・型式を入れて、一番下の「保存する」を押します。</p><img src="/zu/tsuika2.png" alt="重機の追加画面"></div>
+<div class="s"><h2 style="padding-left:0">重機・足場の追加</h2><p>①現場の画面で「重機を追加」（足場なら「足場を追加」）を押します。</p><img src="/zu/tsuika1.png" alt="重機を追加するボタン"><p style="margin-top:2mm">同じ機種が2台以上あるときは、号機名も入れます。</p></div>
+<div class="s"><h2 style="padding-left:0">&nbsp;</h2><p>②名前（重機は機種・型式）を入れて、一番下の「保存する」を押します。</p><img src="/zu/tsuika2.png" alt="重機の追加画面"></div>
 <div class="s"><h2 style="padding-left:0">点検を直したいとき</h2><p>「点検の履歴」から開いて直し、保存して、もう一度送ります。</p><img src="/zu/rireki.png" alt="点検の履歴の画面"><p style="margin-top:2mm">元請のパソコンでは、新しいほうに置き換わります。</p></div>
 </div>
 <h3>困ったとき</h3>
@@ -133,8 +134,8 @@ svg text{font-family:"BIZ UDPGothic","Yu Gothic",Meiryo,sans-serif}
 <tr><th>2次元バーコードを読み取れない</th><td>用紙を平らにして、明るい場所で映します。暗いときや影があるときは場所を変えます。</td></tr>
 <tr><th>「カメラを開けません」と出る</th><td>スマホの設定で、ブラウザ（Safari・Chrome）にカメラの使用を許可して、開き直します。</td></tr>
 <tr><th>現場名が消えた・機種変更した</th><td>登録用紙をもう一度読み取ります。まだ送っていない点検は戻せません。</td></tr>
-<tr><th>新しい登録用紙をもらった</th><td>アプリの「登録用紙を読み取る」で読み取ります。保存した点検は消えません。</td></tr>
-<tr><th>重機にない項目がある</th><td>排土板がないなど。自分で追加した重機は「重機の情報」で、ない項目にチェックを付けます。元請が登録した重機は、元請に連絡してください。</td></tr>
+<tr><th>新しい登録用紙をもらった</th><td>アプリの「登録用紙を読み取る」で読み取ります。保存した点検は消えません。点検表は元請が選んだものだけが出ます。</td></tr>
+<tr><th>当てはまらない項目がある</th><td>重機に排土板がない、単管足場ではないなど。自分で追加したものは「○○の情報」で、ない項目にチェックを付けます。元請が登録したものは、元請に連絡してください。</td></tr>
 <tr><th>メールの画面が開かない</th><td>送信の画面の「ファイルとして保存」を押し、保存したファイルをメールに添付して送ります。</td></tr>
 <tr><th>日付を間違えて保存した</th><td>「点検の履歴」から開いて日付を直します。</td></tr>
 </table>

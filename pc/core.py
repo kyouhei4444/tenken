@@ -21,7 +21,15 @@ MAX_ITEMS = 20
 # exe のときは、一緒に入れたファイルが取り出される場所
 ROOT = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parent.parent))
 TEIGI = {p.stem: json.loads(p.read_text(encoding='utf-8')) for p in (ROOT / 'teigi').glob('*.json')}
-SHURUI = 'sharyo'      # 今は1種類だけ
+# 点検表の種類の並び（画面と登録用紙の順）。最初からある車両系は、種類の指定がないときの既定
+KINDS = [k for k in ('sharyo', 'ashiba', 'dodome', 'jiyama', 'wire') if k in TEIGI] + \
+    sorted(k for k in TEIGI if k not in ('sharyo', 'ashiba', 'dodome', 'jiyama', 'wire'))
+SHURUI = 'sharyo'
+
+
+def max_items(t):
+    """点検項目の上限。標準の項目が多い点検表は、5項目までは足せる。"""
+    return max(MAX_ITEMS, len(TEIGI[t]['items']) + 5)
 
 
 class Err(Exception):
@@ -89,14 +97,28 @@ class Book:
                 return k
         raise Err('この現場に、その下請業者は登録されていません。')
 
-    def komoku(self, s):
-        return self.d['komoku'].setdefault(s, {}).setdefault(SHURUI, {'x': [], 'a': [], 'lock': False})
+    @staticmethod
+    def kind(t):
+        t = t or SHURUI
+        if t not in TEIGI:
+            raise Err('点検表の種類を選んでください。')
+        return t
 
-    def items(self, s):
+    def komoku(self, s, t=SHURUI):
+        """現場・点検表の種類ごとの項目の増減と、その現場で使うか（use）。車両系は最初から使う。"""
+        k = self.d['komoku'].setdefault(s, {}).setdefault(t, {'x': [], 'a': [], 'lock': False})
+        k.setdefault('use', t == SHURUI)
+        return k
+
+    def uses(self, s):
+        """その現場で使う点検表の種類。"""
+        return [t for t in KINDS if self.komoku(s, t)['use']]
+
+    def items(self, s, t=SHURUI):
         """現場で使う点検項目（同じ区分の中では 標準→追加）。"""
-        k, t = self.komoku(s), TEIGI[SHURUI]
-        al = [i for i in t['items'] if i['i'] not in k['x']] + k['a']
-        return [i for sec in t['sections'] for i in al if str(i['k']) == sec]
+        k, tg = self.komoku(s, t), TEIGI[t]
+        al = [i for i in tg['items'] if i['i'] not in k['x']] + k['a']
+        return [i for sec in tg['sections'] for i in al if str(i['k']) == sec]
 
     def kikai_by_id(self, i):
         for m in self.d['kikai']:
@@ -121,7 +143,8 @@ class Book:
             return b['i']
         i = new_id('g')
         self.d['genba'].append({'i': i, **v})
-        self.komoku(i)
+        for t in KINDS:
+            self.komoku(i, t)
         return i
 
     def end_genba(self, b):
@@ -157,36 +180,41 @@ class Book:
         self.kumi(b.get('s'), b.get('d'))['k'] = list(dict.fromkeys(x for x in names if x))
 
     def set_kikai(self, b):
+        """点検の対象（重機・足場・掘削箇所・玉掛け用具など）を登録する。"""
         k = self.kumi(b.get('s'), b.get('d'))
-        v = {'n': text(b.get('n'), '機種・型式', 40), 'g': text(b.get('g'), '号機名', 40, False),
-             'e': day(b.get('e'), '検査有効期限'), 'k': text(b.get('k'), '管理責任者', 20, False)}
-        ids = [i['i'] for i in self.items(k['s'])]
+        old = self.find('kikai', b['i'], '点検の対象') if b.get('i') else None
+        t = old['t'] if old else self.kind(b.get('t'))
+        tg = TEIGI[t]
+        v = {'n': text(b.get('n'), tg['target_n'].split('（')[0], 40),
+             'g': text(b.get('g'), '号機名', 40, False) if tg.get('gouki') else '',
+             'e': day(b.get('e'), '検査有効期限') if tg.get('kigen') else '', 'k': text(b.get('k'), tg['sekinin'], 20, False)}
+        ids = [i['i'] for i in self.items(k['s'], t)]
         v['ng'] = [i for i in ids if i in b.get('ng', [])]
         if len(v['ng']) == len(ids):
             raise Err('すべての項目が対象外になっています。')
-        if any(m['i'] != b.get('i') and (m['s'], m['d'], m['n'], m['g']) == (k['s'], k['d'], v['n'], v['g'])
+        if any(m['i'] != b.get('i') and (m['s'], m['d'], m['t'], m['n'], m['g']) == (k['s'], k['d'], t, v['n'], v['g'])
                for m in self.d['kikai']):
-            raise Err('同じ名前の重機があります。見分けられるように号機名を入力してください。')
+            raise Err(f"同じ名前の{tg['target']}があります。" + ('見分けられるように号機名を入力してください。' if tg.get('gouki') else '名前を変えてください。'))
         if v['k'] and v['k'] not in k['k']:
             k['k'].append(v['k'])
-        if b.get('i'):
-            self.find('kikai', b['i'], '重機').update(v, off=bool(b.get('off')))
+        if old:
+            old.update(v, off=bool(b.get('off')))
             return b['i']
         i = new_id('k')
-        self.d['kikai'].append({'i': i, 's': k['s'], 'd': k['d'], 't': SHURUI, **v, 'al': [], 'src': 'pc', 'off': False})
+        self.d['kikai'].append({'i': i, 's': k['s'], 'd': k['d'], 't': t, **v, 'al': [], 'src': 'pc', 'off': False})
         return i
 
     def del_kikai(self, b):
-        m = self.find('kikai', b.get('i'), '重機')
+        m = self.find('kikai', b.get('i'), '点検の対象')
         if any(self.kikai_by_id(r['m']['i']) is m for r in self.d['rec'].values()):
-            raise Err('点検データがある重機は削除できません。「使用終了」にしてください。')
+            raise Err(f"点検データがある{TEIGI[m['t']]['target']}は削除できません。「使用終了」にしてください。")
         self.d['kikai'].remove(m)
 
     def merge_kikai(self, b):
         """同じ重機が2台に分かれて登録されたとき、frm を to にまとめる。"""
         frm, to = self.find('kikai', b.get('frm'), '重機'), self.find('kikai', b.get('to'), '重機')
-        if frm is to or (frm['s'], frm['d']) != (to['s'], to['d']):
-            raise Err('同じ現場・同じ下請業者の、別の重機を選んでください。')
+        if frm is to or (frm['s'], frm['d'], frm['t']) != (to['s'], to['d'], to['t']):
+            raise Err('同じ現場・同じ下請業者・同じ種類の、別の点検対象を選んでください。')
         to['al'] += [frm['i']] + frm['al']
         for key in ('e', 'k'):
             to[key] = to[key] or frm[key]
@@ -194,16 +222,18 @@ class Book:
 
     # ---- 点検項目 ----
     def set_komoku(self, b):
-        s, t = self.find('genba', b.get('s'), '現場')['i'], TEIGI[SHURUI]
-        k = self.komoku(s)
+        s, kind = self.find('genba', b.get('s'), '現場')['i'], self.kind(b.get('t'))
+        t, k = TEIGI[kind], self.komoku(s, kind)
         if k['lock']:
             raise Err('登録用紙を作ったため、点検項目は固定されています。変えるときは固定を解除してください。')
         x = [i['i'] for i in t['items'] if i['i'] in b.get('x', [])]
         a, seen = [], set()
+        with_p = any('p' in i for i in t['items'])        # 車両系だけ「点検箇所」と「点検内容」に分かれている
         for it in b.get('a', []):
             if str(it.get('k')) not in t['sections']:
                 raise Err('追加した項目の区分を選んでください。')
-            v = {'k': int(it['k']), 'p': text(it.get('p'), '点検箇所', 20), 'c': text(it.get('c'), '点検内容', 50)}
+            v = {'k': int(it['k']), 'p': text(it.get('p'), '点検箇所', 20) if with_p else '',
+                 'c': text(it.get('c'), '点検内容', 50 if with_p else 80)}
             # 文言を変えた項目は別の番号にする（過去の点検結果と混ざらないように）
             old = next((o for o in k['a'] if o['i'] == it.get('i') and {q: o[q] for q in v} == v), None)
             i = old['i'] if old and old['i'] not in seen else new_id('a')
@@ -212,24 +242,34 @@ class Book:
         n = len(t['items']) - len(x) + len(a)
         if n == 0:
             raise Err('点検項目がなくなってしまいます。1つ以上残してください。')
-        if n > MAX_ITEMS:
-            raise Err(f'点検項目は{MAX_ITEMS}項目までです（今は{n}項目）。')
+        if n > max_items(kind):
+            raise Err(f'点検項目は{max_items(kind)}項目までです（今は{n}項目）。')
         k.update(x=x, a=a)
 
     def unlock_komoku(self, b):
-        self.komoku(self.find('genba', b.get('s'), '現場')['i'])['lock'] = False
+        s = self.find('genba', b.get('s'), '現場')['i']
+        for t in KINDS:
+            self.komoku(s, t)['lock'] = False
+
+    def set_use(self, b):
+        """その現場で使う点検表の種類を選ぶ。登録用紙に入り、スマホのホーム画面に出る。"""
+        s, t = self.find('genba', b.get('s'), '現場')['i'], self.kind(b.get('t'))
+        if not b.get('use') and self.uses(s) == [t]:
+            raise Err('使う点検表を1つ以上選んでください。')
+        self.komoku(s, t)['use'] = bool(b.get('use'))
 
     # ---- 登録用紙 ----
     def payload(self, s, d):
         """登録用紙に入れる内容（版とページを除く）。形式は js/core.js の説明を参照。"""
-        g, sub, k, f = self.find('genba', s), self.find('sub', d), self.kumi(s, d), self.komoku(s)
-        ms = [m for m in self.d['kikai'] if m['s'] == s and m['d'] == d and not m.get('off')]
-        live = {i['i'] for i in self.items(s)}
+        g, sub, k, ts = self.find('genba', s), self.find('sub', d), self.kumi(s, d), self.uses(s)
+        ms = [m for m in self.d['kikai'] if m['s'] == s and m['d'] == d and not m.get('off') and m['t'] in ts]
+        live = {t: {i['i'] for i in self.items(s, t)} for t in ts}
+        fs = [self.komoku(s, t) for t in ts]
         return {
             'v': 1, 'g': self.d['moto'], 's': {'i': s, 'n': g['n']}, 'd': {'i': d, 'n': sub['n']}, 'k': k['k'],
-            'f': [{'t': SHURUI, 'x': [int(x) for x in f['x']], 'a': [[a['i'], a['k'], a['p'], a['c']] for a in f['a']]}],
+            'f': [{'t': t, 'x': [int(x) for x in f['x']], 'a': [[a['i'], a['k'], a['p'], a['c']] for a in f['a']]} for t, f in zip(ts, fs)],
             'j': [[m['i'], m['n'], m['g'], m['e'], k['k'].index(m['k']) if m['k'] in k['k'] else -1,
-                   [int(n) if n.isdigit() else n for n in m['ng'] if n in live], m['al'], 0] for m in ms]}
+                   [int(n) if n.isdigit() else n for n in m['ng'] if n in live[m['t']]], m['al'], ts.index(m['t'])] for m in ms]}
 
     @staticmethod
     def link(data):
@@ -253,7 +293,8 @@ class Book:
         hs, old = self._hash(p), self.d['haifu'].get(key)
         if not old or old['h'] != hs:
             self.d['haifu'][key] = old = {'h': hs, 'u': max(int(time.time()), (old or {}).get('u', 0) + 1)}
-        self.komoku(s)['lock'] = True
+        for t in self.uses(s):
+            self.komoku(s, t)['lock'] = True
         groups, cur = [], []
         for m in p['j']:
             if cur and len(self.link({**p, 'u': old['u'], 'p': [1, 9], 'j': cur + [m]})) > SHEET_CHARS:
@@ -319,7 +360,7 @@ class Book:
             src = std.get(i) or it
             if str(src['k']) not in t['sections']:
                 raise ValueError
-            items.append({'i': i, 'k': int(src['k']), 'p': st(src['p'], 60), 'c': st(src['c'], 120)})
+            items.append({'i': i, 'k': int(src['k']), 'p': st(src.get('p', ''), 60), 'c': st(src['c'], 300)})
             a = r['res'][i]
             if a['r'] not in ('○', '×', '／'):
                 raise ValueError
@@ -336,11 +377,11 @@ class Book:
         """点検データの重機が未登録なら登録する。追加したらその名前を返す。"""
         m, k = rec['m'], self.kumi(rec['s'], rec['d'])
         hit = self.kikai_by_id(m['i'])
-        if hit and (hit['s'], hit['d']) != (rec['s'], rec['d']):
-            raise Err('重機の登録が別の現場と重なっています。')
+        if hit and (hit['s'], hit['d'], hit['t']) != (rec['s'], rec['d'], rec['t']):
+            raise Err('点検対象の登録が別の現場または別の点検表と重なっています。')
         # 号機名まで同じなら同じ重機とみなす。号機名がないと別の重機かもしれないので分けておく
         if not hit and m['g']:
-            hit = next((x for x in self.d['kikai'] if (x['s'], x['d'], x['n'], x['g']) == (rec['s'], rec['d'], m['n'], m['g'])), None)
+            hit = next((x for x in self.d['kikai'] if (x['s'], x['d'], x['t'], x['n'], x['g']) == (rec['s'], rec['d'], rec['t'], m['n'], m['g'])), None)
             if hit:
                 hit['al'].append(m['i'])
         if m['k'] and m['k'] not in k['k']:
@@ -354,16 +395,17 @@ class Book:
         return m['n'] + (f"　{m['g']}" if m['g'] else '')
 
     # ---- 月の集計 ----
-    def month(self, s, ym):
+    def month(self, s, ym, t=SHURUI):
         self.find('genba', s, '現場')
+        t = self.kind(t)
         if not re.fullmatch(r'20\d\d-(0[1-9]|1[0-2])', str(ym)):
             raise Err('年月を選んでください。')
         y, mo = int(ym[:4]), int(ym[5:])
-        rows = {m['i']: {'kikai': m, 'days': {}} for m in self.d['kikai'] if m['s'] == s}
+        rows = {m['i']: {'kikai': m, 'days': {}} for m in self.d['kikai'] if m['s'] == s and m['t'] == t}
         for r in self.d['rec'].values():
             if r['s'] == s and r['date'].startswith(ym):
                 m = self.kikai_by_id(r['m']['i'])
-                if m:
+                if m and m['i'] in rows:
                     rows[m['i']]['days'].setdefault(int(r['date'][8:]), []).append(r)
         out = []
         for i, row in rows.items():
